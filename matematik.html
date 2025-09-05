@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Matematik Oyunları</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Modal arka plan */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 50;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.9);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal img {
+      max-width: 90%;
+      max-height: 80%;
+    }
+    .modal .close, .modal .prev, .modal .next {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      color: white;
+      font-size: 2rem;
+      cursor: pointer;
+      padding: 10px;
+      user-select: none;
+    }
+    .modal .close {
+      top: 20px;
+      right: 30px;
+      font-size: 2.5rem;
+      transform: none;
+    }
+    .modal .prev { left: 20px; }
+    .modal .next { right: 20px; }
+  </style>
+</head>
+<body class="bg-gray-800 text-white">
+
+  <!-- Ana Sayfa Butonu -->
+  <div class="p-4">
+    <a href="index.html" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">
+      Ana Sayfa
+    </a>
+  </div>
+
+  <!-- Başlık + Logo -->
+  <div class="container mx-auto px-4 text-center">
+    <h2 class="text-3xl font-bold mb-4 inline-flex items-center justify-center">
+      <img src="ritmik_logo.png" alt="Logo" class="w-10 h-10 mr-3">
+      Matematik Oyunları
+    </h2>
+  </div>
+
+  <!-- Açıklama -->
+  <div class="container mx-auto px-4">
+    <p class="text-gray-300 mb-6">
+      İlköğretim çağındaki çocuklarımız için toplama, çıkarma, çarpma, ritmik sayma gibi oyunlar ile
+      çarpmayı eğlenceli hale getirerek çocuklarımıza matematiği öğretmeyi hedeflemektedir.
+    </p>
+
+    <a href="https://play.google.com/store/apps/details?id=com.durmusdenizli.runnablehandler"
+       target="_blank"
+       class="inline-flex items-center text-blue-400 hover:underline mb-6">
+   
+   	<img src="google-play.png" alt="Google Play" class="w-6 h-6 mr-2">
+       Google Play’de Görüntüle
+    </a>
+  </div>
+
+  <!-- Küçük Resimler -->
+  <div class="container mx-auto px-4 grid grid-cols-3 gap-4">
+    <img src="mathgame0.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(0)">
+    <img src="mathgame1.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(1)">
+    <img src="mathgame2.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(2)">
+    <img src="mathgame3.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(3)">
+    <img src="mathgame4.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(4)">
+    <img src="mathgame5.jpg" class="cursor-pointer rounded shadow-lg hover:scale-105 transition transform w-32 h-32 object-cover mx-auto" onclick="openModal(5)">
+  </div>
+
+  <!-- Modal -->
+  <div id="imageModal" class="modal hidden">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <span class="prev" onclick="changeSlide(-1)">&#10094;</span>
+    <img id="modalImage" src="">
+    <span class="next" onclick="changeSlide(1)">&#10095;</span>
+  </div>
+
+  <script>
+    const images = [
+      "mathgame0.jpg","mathgame1.jpg","mathgame2.jpg",
+      "mathgame3.jpg","mathgame4.jpg","mathgame5.jpg"
+    ];
+    let currentIndex = 0;
+
+    function openModal(index) {
+      currentIndex = index;
+      const modal = document.getElementById("imageModal");
+      modal.classList.remove("hidden");
+      modal.style.display = "flex";
+      document.getElementById("modalImage").src = images[currentIndex];
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("imageModal");
+      modal.classList.add("hidden");
+      modal.style.display = "none";
+    }
+
+    function changeSlide(n) {
+      currentIndex = (currentIndex + n + images.length) % images.length;
+      document.getElementById("modalImage").src = images[currentIndex];
+    }
+
+    // Klavye kısayolları
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+      if (e.key === "ArrowLeft") changeSlide(-1);
+      if (e.key === "ArrowRight") changeSlide(1);
+    });
+  </script>
+</body>
+</html>
