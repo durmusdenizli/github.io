@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NCZ Harita</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+:root{--ink:#1c2b2d;--paper:#f4f5f0;--line:#c9cdc3;--acc:#0e6b66}
+*{box-sizing:border-box}html,body{height:100%;margin:0;font:13px/1.35 system-ui,sans-serif;color:var(--ink)}
+body{display:flex;flex-direction:column}
+#bar{display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--ink);align-items:center}
+#bar button,#bar select,#bar input{font:inherit;padding:6px 9px;border:0;border-radius:4px}
+#bar button{background:var(--acc);color:#fff;cursor:pointer}#bar button.on{background:#1b8a5a}
+#bar button:focus-visible,#bar input:focus-visible{outline:2px solid #fff}
+#bar input{flex:1;min-width:130px}
+#wrap{flex:1;position:relative;min-height:0}#map{position:absolute;inset:0}
+#side{position:absolute;top:8px;right:8px;z-index:1000;width:300px;max-width:calc(100% - 16px);max-height:calc(100% - 48px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+#side.hidden{display:none}
+#side h4{margin:8px 0 4px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:3px}
+#side h4:first-child{margin-top:0}
+.gen-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-bottom:4px}
+.gen-grid label{display:flex;gap:5px;align-items:center;font-size:12px}
+.lyr-card{border:1px solid var(--line);border-radius:5px;padding:6px;margin-bottom:6px;background:#fff}
+.lyr-top{display:flex;align-items:center;gap:6px;font-weight:600}
+.lyr-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.lyr-opts{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;margin-top:6px;font-size:12px}
+.lyr-opts input[type="color"]{width:34px;height:22px;padding:0;border:1px solid var(--line);background:none;cursor:pointer}
+.lyr-opts input[type="range"]{width:100%}
+.lyr-lbls{display:flex;gap:10px;grid-column:1/-1;flex-wrap:wrap}
+.lyr-lbls label{display:flex;gap:4px;align-items:center;cursor:pointer}
+#res div{padding:4px;border-bottom:1px solid var(--line);cursor:pointer}#res div:hover{background:#e3e8de}
+#st{position:absolute;left:8px;bottom:8px;z-index:1000;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-variant-numeric:tabular-nums;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-lbl,.area-lbl{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;font-weight:600;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff}
+.pt-lbl{font-size:11px;color:#111}
+.area-lbl{font-size:12px;color:#0e3b38}
+</style></head><body>
+<div id="bar">
+  <button id="bNcz">NCZ aç</button>
+  <button id="bGpk">GeoPackage aç</button>
+  <button id="bSave">GeoPackage kaydet</button>
+  <button id="bMbt">MBTiles aç</button>
+  <button id="bFit" title="Proje limitine odaklan (0.0 ve aykırı noktalar hariç)">Tümünü göster</button>
+  <button id="bSnap" class="on" title="Çizgi ucu, kırık nokta, kenar ve nokta yakalama">Yakalama: Açık</button>
+  <button id="bGps" title="GPS konumunu işaretle / canlı takip">Konumum</button>
+  <button id="bSide" class="on" title="Tabaka ve genel ayar panelini aç/kapat">Tabakalar</button>
+  <select id="epsg" title="Koordinat sistemi"></select>
+  <select id="base" title="Altlık harita">
+    <option value="osm">OSM</option>
+    <option value="esri">Uydu (Esri)</option>
+    <option value="google_sat">Google Uydu</option>
+    <option value="mbtiles">Yerel MBTiles (Yüklü)</option>
+    <option value="custom">Özel XYZ adresi…</option>
+    <option value="none">Altlık yok</option>
+  </select>
+  <input id="q" placeholder="Ara: cadde, ada/parsel, yazı… (Enter)">
+  <input id="fn" type="file" hidden accept=".ncz,.gpkg">
+  <input id="fnMbt" type="file" hidden accept=".mbtiles,.sqlite,.db">
+</div>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="side">
+    <h4>Genel özellikler</h4>
+    <div class="gen-grid">
+      <label><input id="gHatch" type="checkbox" checked> Tarama (Dolgu)</label>
+      <label><input id="gPtLbl" type="checkbox" checked> Nokta adları</label>
+      <label><input id="gAreaLbl" type="checkbox" checked> Alan adları</label>
+    </div>
+    <h4>Arama sonuçları</h4>
+    <div id="res">—</div>
+    <h4>Katmanlar</h4>
+    <div id="lyr">Henüz katman açılmadı</div>
+  </div>
+  <div id="st">Hazır</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+<script>
+const $=s=>document.querySelector(s),st=t=>$('#st').textContent=t;
+
+// Panel aç / kapat
+$('#bSide').onclick=()=>{
+  const h=$('#side').classList.toggle('hidden');
+  $('#bSide').classList.toggle('on',!h);
+};
+
+// Koordinat sistemleri: TUREF/ITRF96 TM dilimleri (EPSG 5253..5259 = TM27..TM45)
+const LON=c=>27+3*(c-5253);
+$('#epsg').innerHTML=[5253,5254,5255,5256,5257,5258,5259].map(c=>`<option value="${c}">TM${LON(c)} (EPSG:${c})</option>`).join('');
+$('#epsg').value=5254;
+const def=()=>`+proj=tmerc +lat_0=0 +lon_0=${LON(+$('#epsg').value)} +k=1 +x_0=500000 +y_0=0 +ellps=GRS80 +units=m +no_defs`;
+const toLL=c=>proj4(def(),'EPSG:4326',[c[0],c[1]]),toTM=c=>proj4('EPSG:4326',def(),[c[0],c[1]]);
+const rec=(c,f)=>typeof c[0]==='number'?f(c):c.map(x=>rec(x,f)),mapC=(g,f)=>({type:g.type,coordinates:rec(g.coordinates,f)});
+
+// Harita ve Geoman Obje Yakalama (Snapping) ayarları
+const map=L.map('map',{center:[39,35],zoom:6,preferCanvas:true,maxZoom:21});
+let snapOn=true;
+map.pm.setLang('tr');
+map.pm.addControls({position:'topleft',drawCircle:false,drawCircleMarker:false,drawText:false,rotateMode:true,cutPolygon:true});
+map.pm.setGlobalOptions({
+  snappable:true,
+  snapDistance:18,
+  snapSegment:true,
+  snapVertex:true,
+  snapMiddle:false,
+  requireSnapToFinish:false,
+  allowSelfIntersection:true
+});
+map.pm.setPathOptions({color:'#c2185b'});
+const draw=L.featureGroup().addTo(map);
+
+$('#bSnap').onclick=()=>{
+  snapOn=!snapOn;
+  map.pm.setGlobalOptions({snappable:snapOn});
+  $('#bSnap').classList.toggle('on',snapOn);
+  $('#bSnap').textContent=snapOn?'Yakalama: Açık':'Yakalama: Kapalı';
+  st(snapOn?'Obje yakalama açık (nokta, çizgi ucu, kenar/kesişim)':'Obje yakalama kapalı');
+};
+
+// GPS konumu ve canlı takip
+let gpsMarker=null,gpsCircle=null,gpsWatchId=null,gpsFollow=false;
+
+function markGpsPosition(pos,pan=true){
+  const lat=pos.coords.latitude;
+  const lng=pos.coords.longitude;
+  const acc=pos.coords.accuracy||0;
+  const tm=toTM([lng,lat]);
+
+  if(!gpsMarker){
+    gpsMarker=L.circleMarker([lat,lng],{
+      radius:7,
+      color:'#ffffff',
+      weight:2.5,
+      fillColor:'#1a73e8',
+      fillOpacity:1,
+      pmIgnore:true,
+      snapIgnore:true
+    }).addTo(map);
+    gpsMarker.on('click',()=>{
+      gpsFollow=true;
+      map.setView([lat,lng],Math.max(map.getZoom(),18));
+    });
+    gpsCircle=L.circle([lat,lng],{
+      radius:acc,
+      color:'#1a73e8',
+      weight:1,
+      fillColor:'#1a73e8',
+      fillOpacity:0.12,
+      interactive:false,
+      pmIgnore:true,
+      snapIgnore:true
+    }).addTo(map);
+  }else{
+    gpsMarker.setLatLng([lat,lng]);
+    gpsCircle.setLatLng([lat,lng]).setRadius(acc);
+  }
+
+  gpsMarker.bindTooltip(`Konum (±${Math.round(acc)} m) · Y ${tm[0].toFixed(2)} X ${tm[1].toFixed(2)}`,{sticky:true});
+  if(pan)map.setView([lat,lng],Math.max(map.getZoom(),18));
+  st(`GPS: Y ${tm[0].toFixed(2)}  X ${tm[1].toFixed(2)} (±${Math.round(acc)} m)`);
+}
+
+$('#bGps').onclick=()=>{
+  if(!navigator.geolocation)return st('Bu tarayıcı GPS konumunu desteklemiyor');
+
+  if(gpsWatchId!==null){
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId=null;
+    gpsFollow=false;
+    $('#bGps').classList.remove('on');
+    st('GPS takibi durduruldu');
+    return;
+  }
+
+  st('GPS konumu alınıyor…');
+  navigator.geolocation.getCurrentPosition(
+    p=>{
+      markGpsPosition(p,true);
+      gpsFollow=true;
+      $('#bGps').classList.add('on');
+      gpsWatchId=navigator.geolocation.watchPosition(
+        wp=>markGpsPosition(wp,gpsFollow),
+        err=>st('GPS takip hatası: '+err.message),
+        {enableHighAccuracy:true,maximumAge:1000,timeout:15000}
+      );
+    },
+    err=>st('Konum alınamadı: '+err.message),
+    {enableHighAccuracy:true,maximumAge:0,timeout:15000}
+  );
+};
+
+map.on('dragstart',()=>{gpsFollow=false;});
+
+let nczF=[],grp={},lyrCfg={},dirty=false,bl=null,mbtDb=null,mbtBounds=null,mbtMinZ=0,mbtMaxZ=20;
+
+// Geçerli koordinat yardımcıları (0.0 ve aykırı noktaları dışlama)
+function isValidLatLng(lat,lng){
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))return false;
+  if(Math.abs(lat)<1e-6&&Math.abs(lng)<1e-6)return false;
+  if(lat<-90||lat>90||lng<-180||lng>180)return false;
+  return true;
+}
+
+function collectLatLngsFromLayerGroup(layerGroup){
+  const pts=[];
+  const pushPt=ll=>{
+    if(ll&&isValidLatLng(ll.lat,ll.lng))pts.push(ll);
+  };
+  const walkCoords=coords=>{
+    if(!Array.isArray(coords))return;
+    if(typeof coords[0]==='number'&&typeof coords[1]==='number'){
+      if(isValidLatLng(coords[1],coords[0]))pts.push(L.latLng(coords[1],coords[0]));
+    }else{
+      coords.forEach(walkCoords);
+    }
+  };
+  layerGroup.eachLayer(l=>{
+    if(l.getLatLng){
+      pushPt(l.getLatLng());
+    }else if(l.toGeoJSON){
+      const gj=l.toGeoJSON();
+      if(gj&&gj.geometry&&gj.geometry.coordinates)walkCoords(gj.geometry.coordinates);
+    }else if(l.getBounds&&l.getBounds().isValid()){
+      const b=l.getBounds();
+      pushPt(b.getSouthWest());
+      pushPt(b.getNorthEast());
+    }
+  });
+  return pts;
+}
+
+function filterOutliers(pts){
+  if(!pts.length)return[];
+  const trPts=pts.filter(p=>p.lat>=34&&p.lat<=44&&p.lng>=24&&p.lng<=46);
+  const base=trPts.length?trPts:pts;
+  if(base.length<4)return base;
+
+  const lats=base.map(p=>p.lat).sort((a,b)=>a-b);
+  const lngs=base.map(p=>p.lng).sort((a,b)=>a-b);
+  const q1Lat=lats[Math.floor(lats.length*0.25)];
+  const q3Lat=lats[Math.floor(lats.length*0.75)];
+  const q1Lng=lngs[Math.floor(lngs.length*0.25)];
+  const q3Lng=lngs[Math.floor(lngs.length*0.75)];
+  const iqrLat=Math.max(q3Lat-q1Lat,0.002);
+  const iqrLng=Math.max(q3Lng-q1Lng,0.002);
+
+  const minLat=q1Lat-iqrLat*3;
+  const maxLat=q3Lat+iqrLat*3;
+  const minLng=q1Lng-iqrLng*3;
+  const maxLng=q3Lng+iqrLng*3;
+
+  const clean=base.filter(p=>p.lat>=minLat&&p.lat<=maxLat&&p.lng>=minLng&&p.lng<=maxLng);
+  return clean.length?clean:base;
+}
+
+// Proje limiti (Tümünü göster - 0.0 ve aykırı noktalar hariç)
+function zoomToProject(){
+  let allPts=[];
+  Object.values(grp).forEach(entry=>{
+    if(entry.main&&map.hasLayer(entry.main)){
+      allPts=allPts.concat(collectLatLngsFromLayerGroup(entry.main));
+    }
+  });
+  if(draw.getLayers().length){
+    allPts=allPts.concat(collectLatLngsFromLayerGroup(draw));
+  }
+
+  const filtered=filterOutliers(allPts);
+  const bounds=L.latLngBounds(filtered);
+
+  if(bounds.isValid()){
+    map.fitBounds(bounds,{padding:[24,24]});
+  }else if(mbtBounds&&mbtBounds.isValid()){
+    map.fitBounds(mbtBounds,{padding:[24,24]});
+  }else{
+    st('Odaklanacak geçerli proje koordinatı bulunamadı');
+  }
+}
+$('#bFit').onclick=zoomToProject;
+
+const bases={
+  osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  esri:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  google_sat:'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'
+};
+
+const sqlP=initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/'+f});
+
+// Büyük MBTiles dosyaları için özel GridLayer
+const MbtilesLayer=L.GridLayer.extend({
+  createTile:function(coords,done){
+    const img=document.createElement('img');
+    img.alt='';
+    if(!mbtDb){setTimeout(()=>done(null,img),0);return img;}
+    const z=coords.z,x=coords.x,tmsY=(1<<z)-1-coords.y;
+    if(z<mbtMinZ||z>mbtMaxZ||tmsY<0){setTimeout(()=>done(null,img),0);return img;}
+    try{
+      const stmt=mbtDb.prepare('SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=? LIMIT 1');
+      stmt.bind([z,x,tmsY]);
+      if(stmt.step()){
+        const row=stmt.getAsObject();
+        stmt.free();
+        const bytes=row.tile_data;
+        if(bytes&&bytes.length){
+          const url=URL.createObjectURL(new Blob([bytes]));
+          img.onload=()=>{URL.revokeObjectURL(url);done(null,img)};
+          img.onerror=()=>{URL.revokeObjectURL(url);done(new Error('Tile hata'),img)};
+          img.src=url;
+          return img;
+        }
+      }else{
+        stmt.free();
+      }
+      setTimeout(()=>done(null,img),0);
+    }catch(err){
+      done(err,img);
+    }
+    return img;
+  }
+});
+
+function setBase(v){
+  if(v==='mbtiles'&&!mbtDb){
+    $('#bMbt').click();
+    return;
+  }
+  let u=v==='custom'?prompt('Altlık adresi, {z} {x} {y} içermeli:'):bases[v];
+  if(bl){map.removeLayer(bl);bl=null;}
+  if(v==='mbtiles'&&mbtDb){
+    bl=new MbtilesLayer({maxZoom:21,minZoom:0,tileSize:256}).addTo(map);
+    bl.bringToBack();
+    if(mbtBounds&&mbtBounds.isValid())map.fitBounds(mbtBounds);
+    return;
+  }
+  if(!u)return;
+  bl=L.tileLayer(u,{maxZoom:21,maxNativeZoom:v==='google_sat'?20:19,attribution:'Altlık'}).addTo(map);
+  bl.bringToBack();
+}
+
+$('#base').onchange=e=>setBase(e.target.value);
+setBase('osm');
+
+async function openMbtiles(file){
+  const SQL=await sqlP;
+  st(`MBTiles (${(file.size/1048576).toFixed(1)} MB) belleğe alınıyor…`);
+  const buf=new Uint8Array(await file.arrayBuffer());
+  if(mbtDb){try{mbtDb.close();}catch(_){}}
+  mbtDb=new SQL.Database(buf);
+  mbtMinZ=0;mbtMaxZ=20;mbtBounds=null;
+  try{
+    const zRes=mbtDb.exec('SELECT MIN(zoom_level),MAX(zoom_level) FROM tiles')[0];
+    if(zRes&&zRes.values[0]){
+      if(zRes.values[0][0]!=null)mbtMinZ=+zRes.values[0][0];
+      if(zRes.values[0][1]!=null)mbtMaxZ=+zRes.values[0][1];
+    }
+    const mRes=mbtDb.exec('SELECT name,value FROM metadata')[0];
+    if(mRes){
+      const meta=Object.fromEntries(mRes.values);
+      if(meta.bounds){
+        const p=meta.bounds.split(',').map(Number);
+        if(p.length===4&&p.every(Number.isFinite)){
+          mbtBounds=L.latLngBounds([[p[1],p[0]],[p[3],p[2]]]);
+        }
+      }
+    }
+  }catch(_){}
+  $('#base').value='mbtiles';
+  setBase('mbtiles');
+  st(`MBTiles yüklendi: ${file.name} (Z${mbtMinZ}–Z${mbtMaxZ})`);
+}
+
+map.on('mousemove',e=>{const c=toTM([e.latlng.lng,e.latlng.lat]);st(`Y ${c[0].toFixed(2)}  X ${c[1].toFixed(2)}`)});
+
+// Ölçü
+function meas(l){
+  if(!l.toGeoJSON)return;const g=l.toGeoJSON().geometry;let t='';
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(g.type==='Point'){const c=toTM(g.coordinates);t=`Y ${c[0].toFixed(2)}  X ${c[1].toFixed(2)}`}
+  else if(g.type==='LineString'){const a=g.coordinates.map(toTM);let s=0;for(let i=1;i<a.length;i++)s+=d(a[i],a[i-1]);t=s.toFixed(2)+' m'}
+  else if(g.type==='Polygon'){const a=g.coordinates[0].map(toTM);let s=0,p=0;for(let i=1;i<a.length;i++){s+=a[i-1][0]*a[i][1]-a[i][0]*a[i-1][1];p+=d(a[i],a[i-1])}t=`${(Math.abs(s)/2).toFixed(2)} m² · çevre ${p.toFixed(2)} m`}
+  l.unbindTooltip();if(t)l.bindTooltip(t,{sticky:true});
+}
+map.on('pm:create',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true});
+map.on('pm:remove',()=>dirty=true);
+map.on('pm:cut',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true});
+draw.on('pm:edit pm:dragend pm:rotateend',e=>{meas(e.layer||e.target);dirty=true});
+onbeforeunload=e=>{if(dirty){e.preventDefault();return''}};
+
+// Renk ve katman ayarları
+const defCol=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))%360;return`hsl(${h},75%,38%)`};
+const hslToHex=hsl=>{
+  const m=hsl.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/i);
+  if(!m)return '#0e6b66';
+  let h=+m[1],s=+m[2]/100,l=+m[3]/100;
+  const a=s*Math.min(l,1-l);
+  const f=n=>{const k=(n+h/30)%12;const col=l-a*Math.max(Math.min(k-3,9-k,1),-1);return Math.round(255*col).toString(16).padStart(2,'0')};
+  return`#${f(0)}${f(8)}${f(4)}`;
+};
+
+function ensureCfg(k){
+  if(!lyrCfg[k]){
+    lyrCfg[k]={
+      visible:true,
+      color:hslToHex(defCol(k)),
+      weight:2,
+      ptLbl:true,
+      areaLbl:true
+    };
+  }
+  return lyrCfg[k];
+}
+
+function getGen(){
+  return{
+    hatch:$('#gHatch').checked,
+    ptLbl:$('#gPtLbl').checked,
+    areaLbl:$('#gAreaLbl').checked
+  };
+}
+
+// Kural: Nokta adları katmana bağlıdır; katmanda kapalıysa genel açık olsa bile görünmez.
+function applyLayerStyle(k){
+  const cfg=ensureCfg(k);
+  const gen=getGen();
+  const entry=grp[k];
+  if(!entry)return;
+
+  if(entry.main)map.removeLayer(entry.main);
+  if(entry.labels)map.removeLayer(entry.labels);
+
+  if(!cfg.visible)return;
+
+  entry.main.setStyle({
+    color:cfg.color,
+    weight:cfg.weight,
+    opacity:1,
+    fill:gen.hatch,
+    fillColor:cfg.color,
+    fillOpacity:gen.hatch?0.18:0
+  });
+  entry.main.eachLayer(l=>{
+    if(l.setRadius)l.setStyle({color:cfg.color,fillColor:cfg.color,fillOpacity:gen.hatch?0.85:0.4,weight:Math.max(1.2,cfg.weight*0.7)});
+  });
+  entry.main.addTo(map);
+
+  entry.labels.clearLayers();
+  const showPts=cfg.ptLbl&&gen.ptLbl;
+  const showAreas=cfg.areaLbl&&gen.areaLbl;
+
+  entry.items.forEach(({f,ll,center})=>{
+    const txt=f.properties.t;
+    if(!txt)return;
+    const isPt=f.geometry.type==='Point'||f.geometry.type==='MultiPoint';
+    if(isPt&&showPts&&ll&&isValidLatLng(ll.lat,ll.lng)){
+      L.marker(ll,{
+        interactive:false,
+        pmIgnore:true,
+        icon:L.divIcon({className:'pt-lbl',html:txt,iconSize:null})
+      }).addTo(entry.labels);
+    }else if(!isPt&&showAreas&&center&&isValidLatLng(center.lat,center.lng)){
+      L.marker(center,{
+        interactive:false,
+        pmIgnore:true,
+        icon:L.divIcon({className:'area-lbl',html:txt,iconSize:null})
+      }).addTo(entry.labels);
+    }
+  });
+  entry.labels.addTo(map);
+}
+
+function refreshAllStyles(){
+  Object.keys(grp).forEach(applyLayerStyle);
+}
+
+['#gHatch','#gPtLbl','#gAreaLbl'].forEach(id=>$(id).onchange=refreshAllStyles);
+
+function showNcz(fit){
+  Object.values(grp).forEach(e=>{
+    if(e.main)map.removeLayer(e.main);
+    if(e.labels)map.removeLayer(e.labels);
+  });
+  grp={};
+  $('#lyr').innerHTML=nczF.length?'':'Henüz katman açılmadı';
+
+  const gs={};
+  nczF.forEach(f=>(gs[f.k]=gs[f.k]||[]).push(f));
+
+  for(const k in gs){
+    const cfg=ensureCfg(k);
+    const items=[];
+    const geojsonList=gs[k].map(f=>{
+      const geom=mapC(f.g,toLL);
+      return{type:'Feature',properties:{t:f.a||''},geometry:geom};
+    });
+
+    const main=L.geoJSON(geojsonList,{
+      pmIgnore:false,
+      snapIgnore:false,
+      pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:cfg.color,pmIgnore:false,snapIgnore:false}),
+      onEachFeature:(f,l)=>{
+        if(f.properties.t)l.bindTooltip(f.properties.t,{sticky:true});
+        let ll=null,center=null;
+        if(l.getLatLng){ll=l.getLatLng();center=ll;}
+        else if(l.getBounds&&l.getBounds().isValid()){center=l.getBounds().getCenter();ll=center;}
+        items.push({f,ll,center});
+      }
+    });
+
+    grp[k]={main,labels:L.layerGroup(),items};
+    applyLayerStyle(k);
+
+    const card=document.createElement('div');
+    card.className='lyr-card';
+    card.innerHTML=`
+      <div class="lyr-top">
+        <input type="checkbox" class="lv" ${cfg.visible?'checked':''}>
+        <span title="${k}">${k} (${gs[k].length})</span>
+      </div>
+      <div class="lyr-opts">
+        <span>Renk:</span><input type="color" class="lc" value="${cfg.color}">
+        <span>Kalınlık (<span class="lwv">${cfg.weight}</span>):</span><input type="range" class="lw" min="1" max="8" step="0.5" value="${cfg.weight}">
+        <div class="lyr-lbls">
+          <label><input type="checkbox" class="lpt" ${cfg.ptLbl?'checked':''}> Nokta adı</label>
+          <label><input type="checkbox" class="lar" ${cfg.areaLbl?'checked':''}> Alan adı</label>
+        </div>
+      </div>`;
+
+    card.querySelector('.lv').onchange=e=>{cfg.visible=e.target.checked;applyLayerStyle(k);};
+    card.querySelector('.lc').oninput=e=>{cfg.color=e.target.value;applyLayerStyle(k);};
+    card.querySelector('.lw').oninput=e=>{
+      cfg.weight=+e.target.value;
+      card.querySelector('.lwv').textContent=cfg.weight;
+      applyLayerStyle(k);
+    };
+    card.querySelector('.lpt').onchange=e=>{cfg.ptLbl=e.target.checked;applyLayerStyle(k);};
+    card.querySelector('.lar').onchange=e=>{cfg.areaLbl=e.target.checked;applyLayerStyle(k);};
+
+    $('#lyr').append(card);
+  }
+
+  if(fit&&Object.keys(grp).length)zoomToProject();
+}
+
+// NCZ okuma: Pyodide + netcad-ncz
+let py;const loadJs=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
+async function getPy(){
+  if(py)return py;st('Python yükleniyor…');
+  await loadJs('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
+  py=await loadPyodide();await py.loadPackage('micropip');
+  st('NCZ okuyucu kuruluyor…');await py.pyimport('micropip').install('netcad-ncz');return py;
+}
+async function openNcz(file){
+  const p=await getPy();st('NCZ okunuyor…');
+  p.FS.writeFile('/a.ncz',new Uint8Array(await file.arrayBuffer()));
+  const gj=JSON.parse(p.runPython("import netcad_ncz,json\nr=netcad_ncz.read('/a.ncz')\njson.dumps(netcad_ncz.to_geojson(r))"));
+  const fs=(gj.features||[]).filter(f=>f.geometry&&f.geometry.coordinates);
+  if(!fs.length)return st('NCZ içinde nesne bulunamadı');
+  let c=fs[0].geometry.coordinates;while(typeof c[0]!=='number')c=c[0];
+  const sw=c[0]>c[1];
+  nczF=fs.map(f=>{const p=f.properties||{};
+    return{g:sw?mapC(f.geometry,x=>[x[1],x[0]]):f.geometry,k:String(p.layer||p.katman||p.Layer||'0'),a:String(p.label||p.text||p.etiket||p.name||''),p:JSON.stringify(p)}});
+  showNcz(true);
+  const ll=toLL(c=nczF[0].g.coordinates.flat(9).slice(0,2));
+  st(ll[1]>34&&ll[1]<44&&ll[0]>24&&ll[0]<46?`${nczF.length} nesne yüklendi`:'Uyarı: koordinatlar seçili dilime uymuyor, doğru TM dilimini seçip dosyayı yeniden açın');
+}
+
+// GeoPackage
+function wkb(g){const o=[],b=new ArrayBuffer(8),dv=new DataView(b);
+  const u32=v=>{dv.setUint32(0,v,true);o.push(...new Uint8Array(b,0,4))},f64=v=>{dv.setFloat64(0,v,true);o.push(...new Uint8Array(b,0,8))};
+  const pt=c=>{f64(c[0]);f64(c[1])},ring=r=>{u32(r.length);r.forEach(pt)};
+  const w=(t,c)=>{o.push(1);
+    if(t==='Point'){u32(1);pt(c)}else if(t==='LineString'){u32(2);ring(c)}else if(t==='Polygon'){u32(3);u32(c.length);c.forEach(ring)}
+    else{u32({MultiPoint:4,MultiLineString:5,MultiPolygon:6}[t]);u32(c.length);c.forEach(x=>w(t.slice(5),x))}};
+  w(g.type,g.coordinates);return o}
+function rdWkb(a){const dv=new DataView(a.buffer,a.byteOffset,a.byteLength);let p=8+[0,32,48,48,64][(a[3]>>1)&7];
+  const u32=()=>{const v=dv.getUint32(p,true);p+=4;return v},f64=()=>{const v=dv.getFloat64(p,true);p+=8;return v};
+  const pt=()=>[f64(),f64()],ring=()=>Array.from({length:u32()},()=>pt());
+  const g=()=>{p++;const t=u32();
+    if(t===1)return{type:'Point',coordinates:pt()};if(t===2)return{type:'LineString',coordinates:ring()};
+    if(t===3)return{type:'Polygon',coordinates:Array.from({length:u32()},()=>ring())};
+    const m=Array.from({length:u32()},g);return{type:{4:'MultiPoint',5:'MultiLineString',6:'MultiPolygon'}[t],coordinates:m.map(x=>x.coordinates)}};
+  return g()}
+async function saveGpkg(){
+  const SQL=await sqlP,db=new SQL.Database(),e=+$('#epsg').value;
+  db.run(`PRAGMA application_id=1196444487;PRAGMA user_version=10200;
+CREATE TABLE gpkg_spatial_ref_sys(srs_name TEXT NOT NULL,srs_id INTEGER PRIMARY KEY,organization TEXT NOT NULL,organization_coordsys_id INTEGER NOT NULL,definition TEXT NOT NULL,description TEXT);
+CREATE TABLE gpkg_contents(table_name TEXT PRIMARY KEY,data_type TEXT NOT NULL,identifier TEXT UNIQUE,description TEXT DEFAULT '',last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),min_x DOUBLE,min_y DOUBLE,max_x DOUBLE,max_y DOUBLE,srs_id INTEGER);
+CREATE TABLE gpkg_geometry_columns(table_name TEXT NOT NULL,column_name TEXT NOT NULL,geometry_type_name TEXT NOT NULL,srs_id INTEGER NOT NULL,z TINYINT NOT NULL,m TINYINT NOT NULL,PRIMARY KEY(table_name,column_name));
+INSERT INTO gpkg_spatial_ref_sys VALUES('Undefined cartesian SRS',-1,'NONE',-1,'undefined',NULL),('Undefined geographic SRS',0,'NONE',0,'undefined',NULL);`);
+  const wkt=`PROJCS["TUREF / TM${LON(e)}",GEOGCS["TUREF",DATUM["Turkish_National_Reference_Frame",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",0],PARAMETER["central_meridian",${LON(e)}],PARAMETER["scale_factor",1],PARAMETER["false_easting",500000],PARAMETER["false_northing",0],UNIT["metre",1]]`;
+  db.run('INSERT INTO gpkg_spatial_ref_sys VALUES(?,?,?,?,?,NULL)',[`TUREF / TM${LON(e)}`,e,'EPSG',e,wkt]);
+  const dr=[];draw.eachLayer(l=>{if(map.hasLayer(l)&&l.toGeoJSON)dr.push({g:mapC(l.toGeoJSON().geometry,toTM),k:'çizim',a:'',p:'{}'})});
+  for(const[t,rows]of[['ncz_nesneler',nczF],['cizimler',dr]]){
+    db.run(`CREATE TABLE ${t}(fid INTEGER PRIMARY KEY AUTOINCREMENT,geom GEOMETRY,katman TEXT,ad TEXT,ozellik TEXT)`);
+    const s=db.prepare(`INSERT INTO ${t}(geom,katman,ad,ozellik) VALUES(?,?,?,?)`);
+    rows.forEach(r=>s.run([new Uint8Array([0x47,0x50,0,1,e&255,(e>>8)&255,(e>>16)&255,(e>>24)&255,...wkb(r.g)]),r.k,r.a,r.p]));s.free();
+    db.run('INSERT INTO gpkg_contents(table_name,data_type,identifier,srs_id) VALUES(?,?,?,?)',[t,'features',t,e]);
+    db.run('INSERT INTO gpkg_geometry_columns VALUES(?,?,?,?,0,0)',[t,'geom','GEOMETRY',e]);
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([db.export()]));a.download='proje.gpkg';a.click();
+  dirty=false;st(`Kaydedildi: ${nczF.length} NCZ nesnesi, ${dr.length} çizim`);
+}
+async function openGpkg(file){
+  const SQL=await sqlP,db=new SQL.Database(new Uint8Array(await file.arrayBuffer()));
+  const gc=db.exec('SELECT table_name,column_name,srs_id FROM gpkg_geometry_columns')[0];
+  if(!gc)return st('Geçerli GeoPackage değil');
+  nczF=[];draw.clearLayers();let n=0;
+  for(const[t,col2,srs]of gc.values){
+    if(srs>=5253&&srs<=5259)$('#epsg').value=srs;
+    const s=db.prepare(`SELECT * FROM "${t}"`);
+    while(s.step()){const r=s.getAsObject(),b=r[col2];if(!b)continue;
+      const g=rdWkb(b);delete r[col2];
+      if(t==='cizimler'){L.geoJSON({type:'Feature',properties:{},geometry:mapC(g,toLL)},{pmIgnore:false,style:{color:'#c2185b'},onEachFeature:(f,l)=>{draw.addLayer(l);meas(l)}})}
+      else nczF.push({g,k:String(r.katman||t),a:String(r.ad||''),p:JSON.stringify(r)});n++}
+    s.free();
+  }
+  showNcz(true);if(!nczF.length)zoomToProject();dirty=false;st(`${n} nesne açıldı`);
+}
+
+// Arama
+const flash=ll=>{map.setView(ll,Math.max(map.getZoom(),19));const m=L.circleMarker(ll,{radius:14,color:'#c2185b',pmIgnore:true}).addTo(map);setTimeout(()=>map.removeLayer(m),2500)};
+$('#q').onkeydown=async e=>{
+  if(e.key!=='Enter')return;const q=e.target.value.trim().toLocaleLowerCase('tr');if(!q)return;
+  const box=$('#res');box.innerHTML='';
+  const add=(t,fn)=>{const d=document.createElement('div');d.textContent=t;d.onclick=fn;box.append(d)};
+  nczF.filter(f=>`${f.k} ${f.a} ${f.p}`.toLocaleLowerCase('tr').includes(q)).slice(0,30).forEach(f=>
+    add(`${f.a||f.k} (${f.k})`,()=>flash(toLL(f.g.coordinates.flat(9).slice(0,2)).reverse())));
+  try{const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q='+encodeURIComponent(e.target.value))).json();
+    r.forEach(x=>add(x.display_name,()=>flash([+x.lat,+x.lon])))}catch(_){}
+  if(!box.children.length)box.textContent='Sonuç yok';
+};
+
+// Dosya seçimleri
+$('#bNcz').onclick=()=>{$('#fn').accept='.ncz';$('#fn').click()};
+$('#bGpk').onclick=()=>{$('#fn').accept='.gpkg';$('#fn').click()};
+$('#bMbt').onclick=()=>$('#fnMbt').click();
+$('#bSave').onclick=()=>saveGpkg().catch(x=>st('Kayıt hatası: '+x.message));
+
+$('#fn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{/\.ncz$/i.test(f.name)?await openNcz(f):await openGpkg(f)}catch(x){st('Hata: '+x.message)}};
+
+$('#fnMbt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{await openMbtiles(f)}catch(x){st('MBTiles hatası: '+x.message)}};
+
+$('#epsg').onchange=()=>showNcz(false);
+</script></body></html>
