@@ -27,6 +27,8 @@ body{display:flex;flex-direction:column}
 #side.hidden{display:none}
 #side h4{margin:8px 0 4px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:3px}
 #side h4:first-child{margin-top:0}
+#lyrSearch{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);margin-bottom:6px;font-size:12px}
+#lyrSearch:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 .gen-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-bottom:4px}
 .gen-grid label{display:flex;gap:5px;align-items:center;font-size:12px}
 .lyr-card{border:1px solid var(--line);border-radius:5px;padding:6px;margin-bottom:6px;background:#fff}
@@ -180,6 +182,7 @@ body{display:flex;flex-direction:column}
       <label><input id="gAreaLbl" type="checkbox"> Alan adları</label>
     </div>
     <h4>Katmanlar</h4>
+    <input id="lyrSearch" type="search" placeholder="Tabaka ara / filtrele…" autocomplete="off">
     <div id="lyr">Henüz katman açılmadı</div>
   </div>
   <div id="st">Hazır</div>
@@ -224,7 +227,6 @@ map.createPane('labelPane');
 map.getPane('labelPane').style.zIndex=650;
 map.getPane('labelPane').style.pointerEvents='none';
 
-// Altlık kaydırma
 const SHIFT_STEPS=[0.1,0.25,0.5,1,2.5,5,10,25,50];
 let shiftStepIdx=3;
 let baseOffsetMeters={dy:0,dx:0};
@@ -492,6 +494,9 @@ $('#base').onchange=e=>setBase(e.target.value);
 setBase('google_street');
 
 async function openMbtiles(file){
+  if(file.size>1.5*1024*1024*1024){
+    st(`Uyarı: ${(file.size/1073741824).toFixed(2)} GB MBTiles tarayıcı belleğini zorlayabilir…`);
+  }
   const SQL=await sqlP;
   st(`MBTiles (${(file.size/1048576).toFixed(1)} MB) belleğe alınıyor…`);
   const buf=new Uint8Array(await file.arrayBuffer());
@@ -577,6 +582,15 @@ function getGen(){
   };
 }
 
+function applyLayerFilter(){
+  const filterVal=$('#lyrSearch').value.trim().toLocaleLowerCase('tr');
+  $('#lyr').querySelectorAll('.lyr-card').forEach(card=>{
+    const name=(card.dataset.layer||'').toLocaleLowerCase('tr');
+    card.style.display=!filterVal||name.includes(filterVal)?'':'none';
+  });
+}
+$('#lyrSearch').oninput=applyLayerFilter;
+
 function updateLabelsForLayer(k){
   const cfg=ensureCfg(k);
   const gen=getGen();
@@ -589,10 +603,10 @@ function updateLabelsForLayer(k){
   const showAreas=cfg.areaLbl&&gen.areaLbl;
   if(!showPts&&!showAreas)return;
 
-  const viewB=map.getBounds().pad(0.1);
+  const viewB=map.getBounds().pad(0.15);
   let count=0;
   for(const {f,ll,center} of entry.items){
-    if(count>=250)break;
+    if(count>=350)break;
     const txt=f.properties.t;
     if(!txt)continue;
     const isPt=f.geometry.type==='Point'||f.geometry.type==='MultiPoint';
@@ -697,6 +711,7 @@ async function showNcz(fit){
 
       const card=document.createElement('div');
       card.className='lyr-card'+(cfg.locked?' locked':'');
+      card.dataset.layer=k;
       card.innerHTML=`
         <div class="lyr-top">
           <input type="checkbox" class="lv" ${cfg.visible?'checked':''}>
@@ -739,6 +754,7 @@ async function showNcz(fit){
       st(`Katmanlar yükleniyor (${idx}/${layerNames.length})…`);
       requestAnimationFrame(stepBatch);
     }else{
+      applyLayerFilter();
       if(fit&&layerNames.length)zoomToProject();
     }
   }
@@ -840,17 +856,34 @@ function findHitsAtLatLng(latlng){
   return hits;
 }
 
-function highlightHit(hit){
+function highlightGeometry(tmGeom){
   clearHighlight();
-  L.geoJSON({type:'Feature',geometry:hit.geom},{
+  const llGeom=mapC(tmGeom,toLL);
+  L.geoJSON({type:'Feature',geometry:llGeom},{
     pmIgnore:true,snapIgnore:true,interactive:false,
     style:{color:'#ff9800',weight:4,opacity:1,fillColor:'#ff9800',fillOpacity:0.28},
-    pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#ff9800',weight:3,fillColor:'#ffeb3b',fillOpacity:0.9,pmIgnore:true,snapIgnore:true})
+    pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:9,color:'#ff9800',weight:3,fillColor:'#ffeb3b',fillOpacity:0.9,pmIgnore:true,snapIgnore:true})
   }).addTo(highlightLayer);
 }
 
+function focusGeometry(tmGeom){
+  highlightGeometry(tmGeom);
+  const llGeom=mapC(tmGeom,toLL);
+  const temp=L.geoJSON({type:'Feature',geometry:llGeom});
+  if(temp.getBounds&&temp.getBounds().isValid()){
+    const b=temp.getBounds();
+    if(b.getNorthEast().equals(b.getSouthWest())){
+      map.setView(b.getCenter(),Math.max(map.getZoom(),19));
+    }else{
+      map.fitBounds(b,{padding:[48,48],maxZoom:21});
+    }
+  }
+}
+
+function toTMGeom(llGeom){return mapC(llGeom,toTM);}
+
 function showHitDetail(hit){
-  highlightHit(hit);
+  highlightGeometry(toTMGeom(hit.geom));
   const g=hit.geom;let extra='';
   if(g.type==='LineString')extra=`<div class="k">Uzunluk:</div><div class="v">${lineLengthTM(g.coordinates.map(toTM)).toFixed(2)} m</div>`;
   else if(g.type==='MultiLineString'){
@@ -957,10 +990,16 @@ async function getPy(){
 
 function extractTextFromProps(p){
   if(!p)return '';
-  const direct=p.label||p.text||p.etiket||p.name||p.yazi||p.ad||p.no||'';
-  if(String(direct).trim())return String(direct).trim();
+  const keys=['label','text','string','etiket','yazi','yazı','name','ad','isim','metin','icerik','içerik','txt','value','val','no','parsel','ada','aciklama','açıklama'];
+  for(const key of keys){
+    const val=p[key];
+    if(typeof val==='string'||typeof val==='number'){
+      const s=String(val).trim();
+      if(s)return s;
+    }
+  }
   for(const [k,v] of Object.entries(p)){
-    if(['layer','katman','Layer','color','renk','style','visible','hidden','off','on','active'].includes(k))continue;
+    if(['layer','katman','Layer','color','renk','style','visible','hidden','off','on','active','type','tur','tür','angle','aci','açı','height','yukseklik','yükseklik','font','size'].includes(k))continue;
     if(typeof v==='string'||typeof v==='number'){
       const s=String(v).trim();
       if(s)return s;
@@ -984,7 +1023,13 @@ function extractVisibleFromProps(p){
 async function openNcz(file){
   const p=await getPy();st('NCZ okunuyor…');
   p.FS.writeFile('/a.ncz',new Uint8Array(await file.arrayBuffer()));
-  const gj=JSON.parse(p.runPython("import netcad_ncz,json\nr=netcad_ncz.read('/a.ncz')\njson.dumps(netcad_ncz.to_geojson(r))"));
+  const rawJson=p.runPython(`
+import netcad_ncz, json
+r = netcad_ncz.read('/a.ncz')
+gj = netcad_ncz.to_geojson(r)
+json.dumps(gj, ensure_ascii=False, default=str)
+`);
+  const gj=JSON.parse(rawJson);
   const fs=(gj.features||[]).filter(f=>f.geometry&&f.geometry.coordinates);
   if(!fs.length)return st('NCZ içinde nesne bulunamadı');
   let c=fs[0].geometry.coordinates;while(typeof c[0]!=='number')c=c[0];
@@ -993,7 +1038,7 @@ async function openNcz(file){
     const prop=f.properties||{};
     return{
       g:sw?mapC(f.geometry,x=>[x[1],x[0]]):f.geometry,
-      k:String(prop.layer||prop.katman||prop.Layer||'0'),
+      k:String(prop.layer||prop.katman||prop.Layer||prop.tabaka||'0'),
       a:extractTextFromProps(prop),
       v:extractVisibleFromProps(prop),
       p:JSON.stringify(prop)
@@ -1001,7 +1046,13 @@ async function openNcz(file){
   });
   await showNcz(true);
   const ll=toLL(nczF[0].g.coordinates.flat(9).slice(0,2));
-  st(ll[1]>34&&ll[1]<44&&ll[0]>24&&ll[0]<46?`${nczF.length} nesne yüklendi`:'Uyarı: koordinatlar seçili dilime uymuyor, doğru TM dilimini seçip dosyayı yeniden açın');
+  const layerCount=new Set(nczF.map(x=>x.k)).size;
+  const textCount=nczF.filter(x=>x.a&&x.a.trim()).length;
+  if(!(ll[1]>34&&ll[1]<44&&ll[0]>24&&ll[0]<46)){
+    st('Uyarı: koordinatlar seçili dilime uymuyor, doğru TM dilimini seçip dosyayı yeniden açın');
+  }else{
+    st(`${nczF.length} nesne · ${layerCount} tabaka · ${textCount} yazı yüklendi`);
+  }
 }
 
 function wkb(g){const o=[],b=new ArrayBuffer(8),dv=new DataView(b);
@@ -1056,12 +1107,6 @@ async function openGpkg(file){
   await showNcz(true);if(!nczF.length)zoomToProject();dirty=false;st(`${n} nesne açıldı`);
 }
 
-const flash=ll=>{
-  map.setView(ll,Math.max(map.getZoom(),19));
-  clearHighlight();
-  const m=L.circleMarker(ll,{radius:14,color:'#c2185b',pmIgnore:true,snapIgnore:true}).addTo(highlightLayer);
-  setTimeout(()=>highlightLayer.removeLayer(m),2500);
-};
 const box=$('#res');
 function closeRes(){box.classList.remove('open');}
 
@@ -1076,12 +1121,12 @@ $('#q').onkeydown=async e=>{
     d.onclick=()=>{fn();closeRes();};box.append(d);
   };
   nczF.filter(f=>`${f.k} ${f.a} ${f.p}`.toLocaleLowerCase('tr').includes(q)).slice(0,30).forEach(f=>{
-    const c=f.g.coordinates.flat(9).slice(0,2);
-    if(c.length>=2&&Number.isFinite(c[0])&&Number.isFinite(c[1]))add(`${f.a||f.k} (${f.k})`,()=>flash(toLL(c).reverse()));
+    const label=f.a?`${f.a} (${f.k})`:`${f.k} #${f.a||''}`;
+    add(label,()=>focusGeometry(f.g));
   });
   try{
     const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q='+encodeURIComponent(e.target.value))).json();
-    r.forEach(x=>add(x.display_name,()=>flash([+x.lat,+x.lon])));
+    r.forEach(x=>add(x.display_name,()=>map.setView([+x.lat,+x.lon],Math.max(map.getZoom(),18))));
   }catch(_){}
   if(!box.children.length)box.innerHTML='<div class="res-empty">Sonuç yok</div>';
 };
