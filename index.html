@@ -90,9 +90,10 @@ body{display:flex;flex-direction:column}
   <button id="bHelp" class="help-btn" title="Sol şekiller ve butonların kullanım yardımı">❓ Yardım</button>
   <select id="epsg" title="Koordinat sistemi"></select>
   <select id="base" title="Altlık harita">
-    <option value="osm">OSM</option>
-    <option value="esri">Uydu (Esri)</option>
+    <option value="google_street">Google Sokak</option>
     <option value="google_sat">Google Uydu</option>
+    <option value="esri">Uydu (Esri)</option>
+    <option value="osm">OSM</option>
     <option value="mbtiles">Yerel MBTiles (Yüklü)</option>
     <option value="custom">Özel XYZ adresi…</option>
     <option value="none">Altlık yok</option>
@@ -159,7 +160,7 @@ body{display:flex;flex-direction:column}
       <div class="help-item"><strong>🔍 Sorgula</strong>Tıklanan objenin türünü, katmanını, adını ve ölçüsünü gösterir; birden fazla obje varsa seçim listesi açar.</div>
       <div class="help-item"><strong>📐 Alan Sor</strong>Köşeleri tek tek seçerek veya kapalı bir alanın içine tıklayarak m² ve çevre hesaplar.</div>
       <div class="help-item"><strong>📍 GPS</strong>Telefonun/cihazın konumunu haritada işaretler ve canlı takip eder.</div>
-      <div class="help-item"><strong>🧭 Altlık Kaydır</strong>Kayık gelen uydu/altlık haritayı 4 yön okları ve −/+ hassasiyet adımlarıyla çiziminize oturtur; proje koordinatlarınız değişmez.</div>
+      <div class="help-item"><strong>🧭 Altlık Kaydır</strong>Kayık gelen uydu/altlık haritayı 4 yön okları ve −/+ hassasiyet adımlarıyla çiziminize oturtur.</div>
       <div class="help-item"><strong>🗂️ Katmanlar</strong>Genel görünüm ayarlarını ve katmanların görünürlük, kilit, renk, kalınlık ve etiket ayarlarını açar/kapatır.</div>
     </div>
   </div>
@@ -174,7 +175,7 @@ body{display:flex;flex-direction:column}
     <h4>Genel özellikler</h4>
     <div class="gen-grid">
       <label><input id="gHatch" type="checkbox" checked> Tarama (Dolgu)</label>
-      <label><input id="gHideBallast" type="checkbox"> Balastro halkalarını gizle</label>
+      <label><input id="gHidePts" type="checkbox"> Noktaları gizle</label>
       <label><input id="gPtLbl" type="checkbox"> Nokta adları</label>
       <label><input id="gAreaLbl" type="checkbox"> Alan adları</label>
     </div>
@@ -223,9 +224,9 @@ map.createPane('labelPane');
 map.getPane('labelPane').style.zIndex=650;
 map.getPane('labelPane').style.pointerEvents='none';
 
-// Altlık kaydırma (ΔY doğu-batı metre, ΔX kuzey-güney metre)
+// Altlık kaydırma
 const SHIFT_STEPS=[0.1,0.25,0.5,1,2.5,5,10,25,50];
-let shiftStepIdx=3; // 1.00 m
+let shiftStepIdx=3;
 let baseOffsetMeters={dy:0,dx:0};
 
 function getBasePixelOffset(){
@@ -327,7 +328,6 @@ $('#bSnap').onclick=()=>{
   st(snapOn?'Obje yakalama açık':'Obje yakalama kapalı');
 };
 
-// GPS konumu
 let gpsMarker=null,gpsCircle=null,gpsWatchId=null,gpsFollow=false;
 function markGpsPosition(pos,pan=true){
   const lat=pos.coords.latitude,lng=pos.coords.longitude,acc=pos.coords.accuracy||0;
@@ -380,29 +380,6 @@ function isValidLatLng(lat,lng){
   return lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
 }
 
-function isBallastRing(geom){
-  if(!geom)return false;
-  let ring=null;
-  if(geom.type==='Polygon')ring=geom.coordinates[0];
-  else if(geom.type==='LineString')ring=geom.coordinates;
-  else if(geom.type==='MultiLineString'&&geom.coordinates[0])ring=geom.coordinates[0];
-  if(!Array.isArray(ring)||ring.length<7)return false;
-  const first=ring[0],last=ring[ring.length-1];
-  const closed=Math.hypot(first[0]-last[0],first[1]-last[1])<0.05;
-  if(!closed)return false;
-  const tm=ring.map(toTM);
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-  tm.forEach(([x,y])=>{
-    if(x<minX)minX=x;if(x>maxX)maxX=x;
-    if(y<minY)minY=y;if(y>maxY)maxY=y;
-  });
-  const w=maxX-minX,h=maxY-minY;
-  if(w<=0||h<=0)return false;
-  const aspect=Math.max(w,h)/Math.min(w,h);
-  const diag=Math.hypot(w,h);
-  return aspect<=1.45&&diag<=25;
-}
-
 function collectLatLngsFromLayerGroup(layerGroup){
   const pts=[];
   const pushPt=ll=>{if(ll&&isValidLatLng(ll.lat,ll.lng))pts.push(ll);};
@@ -452,9 +429,10 @@ function zoomToProject(){
 $('#bFit').onclick=zoomToProject;
 
 const bases={
-  osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  google_street:'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+  google_sat:'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
   esri:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  google_sat:'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'
+  osm:'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 const sqlP=initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/'+f});
 
@@ -511,7 +489,7 @@ function setBase(v){
   applyBaseOffset();
 }
 $('#base').onchange=e=>setBase(e.target.value);
-setBase('osm');
+setBase('google_street');
 
 async function openMbtiles(file){
   const SQL=await sqlP;
@@ -593,7 +571,7 @@ function ensureCfg(k,initialVisible=true){
 function getGen(){
   return{
     hatch:$('#gHatch').checked,
-    hideBallast:$('#gHideBallast').checked,
+    hidePts:$('#gHidePts').checked,
     ptLbl:$('#gPtLbl').checked,
     areaLbl:$('#gAreaLbl').checked
   };
@@ -607,7 +585,7 @@ function updateLabelsForLayer(k){
   entry.labels.clearLayers();
   if(!cfg.visible)return;
 
-  const showPts=cfg.ptLbl&&gen.ptLbl;
+  const showPts=cfg.ptLbl&&gen.ptLbl&&!gen.hidePts;
   const showAreas=cfg.areaLbl&&gen.areaLbl;
   if(!showPts&&!showAreas)return;
 
@@ -617,7 +595,6 @@ function updateLabelsForLayer(k){
     if(count>=250)break;
     const txt=f.properties.t;
     if(!txt)continue;
-    if(gen.hideBallast&&isBallastRing(f.geometry))continue;
     const isPt=f.geometry.type==='Point'||f.geometry.type==='MultiPoint';
     if(isPt&&showPts&&ll&&isValidLatLng(ll.lat,ll.lng)&&viewB.contains(ll)){
       L.marker(ll,{
@@ -647,19 +624,19 @@ function applyLayerStyle(k){
 
   if(!cfg.visible)return;
 
-  entry.items.forEach(({f,l})=>{
-    const isBallast=gen.hideBallast&&isBallastRing(f.geometry);
+  entry.items.forEach(({l})=>{
     if(l.setRadius){
+      const hidePt=gen.hidePts;
       l.setStyle({
-        opacity:isBallast?0:1,
-        fillOpacity:isBallast?0:(gen.hatch?0.85:0.45),
+        opacity:hidePt?0:1,
+        fillOpacity:hidePt?0:(gen.hatch?0.85:0.45),
         color:cfg.color,fillColor:cfg.color,weight:Math.max(1.5,cfg.weight*0.85)
       });
     }else if(l.setStyle){
       const isPoly=(l instanceof L.Polygon)&&!(l instanceof L.Polyline&&!Array.isArray(l.getLatLngs()[0]));
       l.setStyle({
-        opacity:isBallast?0:1,
-        fillOpacity:isBallast?0:((isPoly&&gen.hatch)?0.2:0),
+        opacity:1,
+        fillOpacity:(isPoly&&gen.hatch)?0.2:0,
         color:cfg.color,weight:cfg.weight,fill:isPoly?gen.hatch:false,fillColor:cfg.color
       });
     }
@@ -671,7 +648,7 @@ function applyLayerStyle(k){
 function refreshAllStyles(){Object.keys(grp).forEach(applyLayerStyle);}
 function refreshAllLabels(){Object.keys(grp).forEach(updateLabelsForLayer);}
 
-['#gHatch','#gHideBallast'].forEach(id=>$(id).onchange=refreshAllStyles);
+['#gHatch','#gHidePts'].forEach(id=>$(id).onchange=refreshAllStyles);
 ['#gPtLbl','#gAreaLbl'].forEach(id=>$(id).onchange=refreshAllLabels);
 map.on('moveend zoomend',refreshAllLabels);
 
@@ -824,12 +801,13 @@ function findHitsAtLatLng(latlng){
     if(!map.hasLayer(entry.main))continue;
     entry.items.forEach(({f,center})=>{
       const g=f.geometry;
-      if(gen.hideBallast&&isBallastRing(g))return;
+      if(g.type==='Point'&&gen.hidePts)return;
       let matched=false;
       if(g.type==='Point'){
         const p=map.latLngToLayerPoint(L.latLng(g.coordinates[1],g.coordinates[0]));
         if(Math.hypot(p.x-clickPt.x,p.y-clickPt.y)<=tolPx+4)matched=true;
       }else if(g.type==='MultiPoint'){
+        if(gen.hidePts)return;
         for(const c of g.coordinates){
           const p=map.latLngToLayerPoint(L.latLng(c[1],c[0]));
           if(Math.hypot(p.x-clickPt.x,p.y-clickPt.y)<=tolPx+4){matched=true;break;}
@@ -934,7 +912,6 @@ function renderAreaPreview(){
 }
 
 function handleAreaAskClick(latlng){
-  const gen=getGen();
   for(const k in grp){
     const cfg=ensureCfg(k);
     if(!cfg.visible||cfg.locked)continue;
@@ -942,7 +919,6 @@ function handleAreaAskClick(latlng){
     if(!map.hasLayer(entry.main))continue;
     for(const {f} of entry.items){
       const g=f.geometry;
-      if(gen.hideBallast&&isBallastRing(g))continue;
       if((g.type==='Polygon'||g.type==='MultiPolygon')&&pointInPolygonGeom([latlng.lng,latlng.lat],g)){
         areaAskLayer.clearLayers();
         L.geoJSON({type:'Feature',geometry:g},{pmIgnore:true,snapIgnore:true,interactive:false,style:{color:'#0e6b66',weight:3,fillColor:'#26a69a',fillOpacity:0.25}}).addTo(areaAskLayer);
@@ -971,7 +947,6 @@ map.on('click',e=>{
   else if(areaAskOn)handleAreaAskClick(e.latlng);
 });
 
-// NCZ okuma: Pyodide + netcad-ncz
 let py;const loadJs=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
 async function getPy(){
   if(py)return py;st('Python yükleniyor…');
@@ -1029,7 +1004,6 @@ async function openNcz(file){
   st(ll[1]>34&&ll[1]<44&&ll[0]>24&&ll[0]<46?`${nczF.length} nesne yüklendi`:'Uyarı: koordinatlar seçili dilime uymuyor, doğru TM dilimini seçip dosyayı yeniden açın');
 }
 
-// GeoPackage
 function wkb(g){const o=[],b=new ArrayBuffer(8),dv=new DataView(b);
   const u32=v=>{dv.setUint32(0,v,true);o.push(...new Uint8Array(b,0,4))},f64=v=>{dv.setFloat64(0,v,true);o.push(...new Uint8Array(b,0,8))};
   const pt=c=>{f64(c[0]);f64(c[1])},ring=r=>{u32(r.length);r.forEach(pt)};
@@ -1082,7 +1056,6 @@ async function openGpkg(file){
   await showNcz(true);if(!nczF.length)zoomToProject();dirty=false;st(`${n} nesne açıldı`);
 }
 
-// Arama
 const flash=ll=>{
   map.setView(ll,Math.max(map.getZoom(),19));
   clearHighlight();
