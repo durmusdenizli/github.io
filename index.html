@@ -60,6 +60,20 @@ body{display:flex;flex-direction:column}
 .help-sec h5{margin:0 0 5px;font-size:12.5px;color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:2px}
 .help-item{margin-bottom:6px;padding:5px 6px;background:#fff;border:1px solid var(--line);border-radius:4px}
 .help-item strong{display:block;margin-bottom:2px}
+#shiftPad{display:none;position:absolute;left:54px;bottom:42px;z-index:1055;width:228px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:9px;box-shadow:0 6px 22px rgba(0,0,0,.26);font-size:12px}
+#shiftPad.open{display:block}
+.sp-hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:7px}
+.sp-dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;justify-items:center;align-items:center;margin:6px 0}
+.sp-dpad button,.sp-step button,.sp-foot button{background:var(--acc);color:#fff;border:0;border-radius:5px;cursor:pointer;font:inherit;font-weight:700}
+.sp-dpad button{width:46px;height:38px;font-size:16px}
+.sp-dpad button:active,.sp-step button:active,.sp-foot button:active{transform:scale(.96)}
+.sp-dpad .sp-center{width:46px;height:38px;border-radius:5px;background:#e6e9e2;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.sp-step{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff;border:1px solid var(--line);border-radius:5px;padding:4px 6px;margin-top:6px}
+.sp-step button{width:30px;height:26px;font-size:15px}
+.sp-step span{font-weight:700;font-variant-numeric:tabular-nums}
+.sp-readout{margin-top:6px;font-size:11px;color:#334;text-align:center;font-variant-numeric:tabular-nums}
+.sp-foot{display:flex;justify-content:space-between;gap:6px;margin-top:7px}
+.sp-foot button{flex:1;padding:5px;font-size:11.5px;background:#5b6b6d}
 </style></head><body>
 <div id="bar">
   <button id="bNcz" title="Netcad NCZ dosyası aç">📄 NCZ</button>
@@ -71,6 +85,7 @@ body{display:flex;flex-direction:column}
   <button id="bQuery" title="Haritadaki objeleri sorgula">🔍 Sorgula</button>
   <button id="bAreaAsk" title="Köşeleri seçerek veya kapalı alan içine tıklayarak alan sor">📐 Alan Sor</button>
   <button id="bGps" title="GPS konumunu işaretle ve canlı takip et">📍 GPS</button>
+  <button id="bShift" title="Kayık gelen uydu/altlık haritayı 4 yönlü butonlarla çizime oturt">🧭 Altlık Kaydır</button>
   <button id="bSide" class="on" title="Tabaka ve genel ayar panelini aç/kapat">🗂️ Katmanlar</button>
   <button id="bHelp" class="help-btn" title="Sol şekiller ve butonların kullanım yardımı">❓ Yardım</button>
   <select id="epsg" title="Koordinat sistemi"></select>
@@ -91,6 +106,32 @@ body{display:flex;flex-direction:column}
 </div>
 <div id="wrap">
   <div id="map"></div>
+  <div id="shiftPad">
+    <div class="sp-hd">
+      <span>Altlık / Uydu Kaydırma</span>
+      <button id="spClose" class="dlg-close" type="button">✕</button>
+    </div>
+    <div class="sp-dpad">
+      <span></span>
+      <button id="spUp" type="button" title="Altlığı Kuzeye (+X) kaydır">▲</button>
+      <span></span>
+      <button id="spLeft" type="button" title="Altlığı Batıya (-Y) kaydır">◀</button>
+      <div class="sp-center" title="Kaydırma yönleri">Y / X</div>
+      <button id="spRight" type="button" title="Altlığı Doğuya (+Y) kaydır">▶</button>
+      <span></span>
+      <button id="spDown" type="button" title="Altlığı Güneye (-X) kaydır">▼</button>
+      <span></span>
+    </div>
+    <div class="sp-step">
+      <button id="spMinus" type="button" title="Kaydırma hassasiyetini azalt (daha ince adım)">−</button>
+      <span>Adım: <b id="spStepVal">1.00 m</b></span>
+      <button id="spPlus" type="button" title="Kaydırma hassasiyetini artır (daha büyük adım)">+</button>
+    </div>
+    <div class="sp-readout" id="spOffsetVal">ΔY: 0.00 m · ΔX: 0.00 m</div>
+    <div class="sp-foot">
+      <button id="spReset" type="button">Sıfırla (0,0)</button>
+    </div>
+  </div>
   <div id="helpBox">
     <div class="dlg-hd">
       <span>Kullanım Yardımı</span>
@@ -118,6 +159,7 @@ body{display:flex;flex-direction:column}
       <div class="help-item"><strong>🔍 Sorgula</strong>Tıklanan objenin türünü, katmanını, adını ve ölçüsünü gösterir; birden fazla obje varsa seçim listesi açar.</div>
       <div class="help-item"><strong>📐 Alan Sor</strong>Köşeleri tek tek seçerek veya kapalı bir alanın içine tıklayarak m² ve çevre hesaplar.</div>
       <div class="help-item"><strong>📍 GPS</strong>Telefonun/cihazın konumunu haritada işaretler ve canlı takip eder.</div>
+      <div class="help-item"><strong>🧭 Altlık Kaydır</strong>Kayık gelen uydu/altlık haritayı 4 yön okları ve −/+ hassasiyet adımlarıyla çiziminize oturtur; proje koordinatlarınız değişmez.</div>
       <div class="help-item"><strong>🗂️ Katmanlar</strong>Genel görünüm ayarlarını ve katmanların görünürlük, kilit, renk, kalınlık ve etiket ayarlarını açar/kapatır.</div>
     </div>
   </div>
@@ -180,6 +222,67 @@ const map=L.map('map',{center:[39,35],zoom:6,preferCanvas:true,maxZoom:MAX_ZOOM}
 map.createPane('labelPane');
 map.getPane('labelPane').style.zIndex=650;
 map.getPane('labelPane').style.pointerEvents='none';
+
+// Altlık kaydırma (ΔY doğu-batı metre, ΔX kuzey-güney metre)
+const SHIFT_STEPS=[0.1,0.25,0.5,1,2.5,5,10,25,50];
+let shiftStepIdx=3; // 1.00 m
+let baseOffsetMeters={dy:0,dx:0};
+
+function getBasePixelOffset(){
+  if(!baseOffsetMeters.dy&&!baseOffsetMeters.dx)return L.point(0,0);
+  const c=map.getCenter();
+  const tm=toTM([c.lng,c.lat]);
+  const shiftedLL=toLL([tm[0]+baseOffsetMeters.dy,tm[1]+baseOffsetMeters.dx]);
+  const p0=map.project(c,map.getZoom());
+  const p1=map.project(L.latLng(shiftedLL[1],shiftedLL[0]),map.getZoom());
+  return p1.subtract(p0);
+}
+
+function applyBaseOffset(){
+  $('#spStepVal').textContent=SHIFT_STEPS[shiftStepIdx].toFixed(2)+' m';
+  $('#spOffsetVal').textContent=`ΔY: ${baseOffsetMeters.dy.toFixed(2)} m · ΔX: ${baseOffsetMeters.dx.toFixed(2)} m`;
+  if(!bl)return;
+  const px=getBasePixelOffset();
+  bl._pixelOffset=px;
+  if(bl._tiles){
+    Object.values(bl._tiles).forEach(t=>{
+      if(!t||!t.el||!t.coords)return;
+      const basePos=L.GridLayer.prototype._getTilePos.call(bl,t.coords);
+      L.DomUtil.setPosition(t.el,basePos.add(px));
+    });
+  }
+}
+
+function nudgeBase(dySign,dxSign){
+  if(!bl||$('#base').value==='none'){
+    st('Önce bir altlık harita seçin');
+    return;
+  }
+  const step=SHIFT_STEPS[shiftStepIdx];
+  baseOffsetMeters.dy=+(baseOffsetMeters.dy+dySign*step).toFixed(3);
+  baseOffsetMeters.dx=+(baseOffsetMeters.dx+dxSign*step).toFixed(3);
+  applyBaseOffset();
+  st(`Altlık kaydırma → ΔY: ${baseOffsetMeters.dy.toFixed(2)} m, ΔX: ${baseOffsetMeters.dx.toFixed(2)} m`);
+}
+
+$('#bShift').onclick=()=>{
+  const open=$('#shiftPad').classList.toggle('open');
+  $('#bShift').classList.toggle('on',open);
+  if(open)applyBaseOffset();
+};
+$('#spClose').onclick=()=>{$('#shiftPad').classList.remove('open');$('#bShift').classList.remove('on');};
+$('#spUp').onclick=()=>nudgeBase(0,1);
+$('#spDown').onclick=()=>nudgeBase(0,-1);
+$('#spLeft').onclick=()=>nudgeBase(-1,0);
+$('#spRight').onclick=()=>nudgeBase(1,0);
+$('#spMinus').onclick=()=>{if(shiftStepIdx>0)shiftStepIdx--;applyBaseOffset();};
+$('#spPlus').onclick=()=>{if(shiftStepIdx<SHIFT_STEPS.length-1)shiftStepIdx++;applyBaseOffset();};
+$('#spReset').onclick=()=>{
+  baseOffsetMeters={dy:0,dx:0};
+  applyBaseOffset();
+  st('Altlık kaydırma sıfırlandı (0.00 m)');
+};
+map.on('zoomend moveend',applyBaseOffset);
 
 let snapOn=true,queryOn=false,areaAskOn=false;
 map.pm.setLang('tr');
@@ -355,7 +458,18 @@ const bases={
 };
 const sqlP=initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/'+f});
 
+const OffsetTileLayer=L.TileLayer.extend({
+  _getTilePos:function(coords){
+    const pos=L.TileLayer.prototype._getTilePos.call(this,coords);
+    return pos.add(this._pixelOffset||getBasePixelOffset());
+  }
+});
+
 const MbtilesLayer=L.GridLayer.extend({
+  _getTilePos:function(coords){
+    const pos=L.GridLayer.prototype._getTilePos.call(this,coords);
+    return pos.add(this._pixelOffset||getBasePixelOffset());
+  },
   createTile:function(coords,done){
     const img=document.createElement('img');img.alt='';
     if(!mbtDb){setTimeout(()=>done(null,img),0);return img;}
@@ -387,12 +501,14 @@ function setBase(v){
   if(v==='mbtiles'&&mbtDb){
     bl=new MbtilesLayer({maxZoom:MAX_ZOOM,maxNativeZoom:mbtMaxZ,minZoom:0,tileSize:256}).addTo(map);
     bl.bringToBack();
+    applyBaseOffset();
     if(mbtBounds&&mbtBounds.isValid())map.fitBounds(mbtBounds);
     return;
   }
   if(!u)return;
-  bl=L.tileLayer(u,{maxZoom:MAX_ZOOM,maxNativeZoom:MAX_ZOOM,attribution:'Altlık'}).addTo(map);
+  bl=new OffsetTileLayer(u,{maxZoom:MAX_ZOOM,maxNativeZoom:MAX_ZOOM,attribution:'Altlık'}).addTo(map);
   bl.bringToBack();
+  applyBaseOffset();
 }
 $('#base').onchange=e=>setBase(e.target.value);
 setBase('osm');
@@ -1009,5 +1125,5 @@ $('#fn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('#fnMbt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{await openMbtiles(f)}catch(x){st('MBTiles hatası: '+x.message)}};
 
-$('#epsg').onchange=()=>showNcz(false);
+$('#epsg').onchange=()=>{applyBaseOffset();showNcz(false);};
 </script></body></html>
