@@ -18,6 +18,7 @@ body{display:flex;flex-direction:column}
 #bar button{background:var(--acc);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 #bar button.on{background:#1b8a5a}
 #bar button.help-btn{background:#2d4f52}
+#bar button:disabled{opacity:.42;cursor:not-allowed}
 #bar button:focus-visible,#bar input:focus-visible{outline:2px solid #fff}
 .search-wrap{position:relative;flex:1;min-width:150px;display:flex}
 .search-wrap input{width:100%}
@@ -82,6 +83,8 @@ body{display:flex;flex-direction:column}
 .sp-foot{display:flex;justify-content:space-between;gap:6px;margin-top:7px}
 .sp-foot button{flex:1;padding:5px;font-size:11.5px;background:#5b6b6d}
 #offl{margin-left:auto;padding:5px 8px;border-radius:4px;font-size:12px;background:#2d4f52;color:#fff;white-space:nowrap}#offl.ok{background:#1b8a5a}#offl.bad{background:#b45309}
+#bUpdate{background:#2d4f52;color:#fff}
+#bUpdate.has-new{background:#d97706;font-weight:700}
 #footNote{flex:0 0 auto;background:#eceee7;border-top:1px solid var(--line);padding:4px 10px;font-size:11.5px;color:#364648;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:1100}
 #footNote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #footNote button{background:none;color:var(--acc);border:0;padding:0 4px;font:inherit;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer;white-space:nowrap}
@@ -95,6 +98,9 @@ body{display:flex;flex-direction:column}
   <button id="bSnap" class="on" title="Çizgi ucu, kırık nokta ve kenar yakalama">🧲 Yakala</button>
   <button id="bQuery" title="Haritadaki objeleri sorgula">🔍 Sorgula</button>
   <button id="bAreaAsk" title="Köşeleri seçerek veya kapalı alan içine tıklayarak alan sor">📐 Alan Sor</button>
+  <button id="bDistAsk" title="Noktaları seçerek kırık doğru veya toplam mesafe (m) ölç">📏 Mesafe Sor</button>
+  <button id="bUndo" title="Son çizim/düzenleme işlemini geri al" disabled>↩ Geri Al</button>
+  <button id="bRedo" title="Geri alınan işlemi yeniden yap" disabled>↪ Yeniden Yap</button>
   <button id="bGps" title="GPS konumunu işaretle ve canlı takip et">📍 GPS</button>
   <button id="bShift" title="Kayık gelen uydu/altlık haritayı 4 yönlü butonlarla çizime oturt">🧭 Altlık Kaydır</button>
   <button id="bSide" class="on" title="Tabaka ve genel ayar panelini aç/kapat">🗂️ Katmanlar</button>
@@ -113,6 +119,7 @@ body{display:flex;flex-direction:column}
     <input id="q" placeholder="Ara: cadde, ada/parsel, yazı… (Enter)" autocomplete="off">
     <div id="res"></div>
   </div>
+  <button id="bUpdate" type="button" title="GitHub üzerinde yeni sürüm olup olmadığını kontrol et ve güncelle">🔄 Güncelle</button>
   <span id="offl" title="Çevrimdışı kullanım durumu">…</span>
   <input id="fn" type="file" hidden accept=".ncz,.gpkg">
   <input id="fnMbt" type="file" hidden accept=".mbtiles,.sqlite,.db">
@@ -168,12 +175,15 @@ body{display:flex;flex-direction:column}
       <div class="help-item"><strong>💾 Kaydet</strong>Yüklü verileri ve çizimleri seçili TM diliminde .gpkg olarak indirir.</div>
       <div class="help-item"><strong>🗺️ MBTiles</strong>Yerel .mbtiles altlık harita dosyasını haritaya yükler.</div>
       <div class="help-item"><strong>⛶ Tümü</strong>(0,0) ve aykırı noktaları hariç tutarak proje alanına odaklanır.</div>
-      <div class="help-item"><strong>🧲 Yakala</strong>Çizim yaparken nokta, köşe ve kenarlara otomatik kilitlenmeyi açar/kapatır.</div>
+      <div class="help-item"><strong>🧲 Yakala</strong>Çizim yaparken ve mesafe ölçerken nokta, köşe ve kenarlara otomatik kilitlenmeyi açar/kapatır.</div>
       <div class="help-item"><strong>🔍 Sorgula</strong>Tıklanan objenin türünü, katmanını, adını ve ölçüsünü gösterir; birden fazla obje varsa seçim listesi açar.</div>
       <div class="help-item"><strong>📐 Alan Sor</strong>Köşeleri tek tek seçerek veya kapalı bir alanın içine tıklayarak m² ve çevre hesaplar.</div>
+      <div class="help-item"><strong>📏 Mesafe Sor</strong>Harita üzerinde işaretlenen noktalar arasındaki son segmenti ve toplam kırık doğru mesafesini (m) hesaplar; <em>Yakala</em> açıksa köşe ve kenarlara kilitlenir.</div>
+      <div class="help-item"><strong>↩ Geri Al / ↪ Yeniden Yap</strong>Haritada yaptığınız çizim ekleme, köşe düzenleme, taşıma, döndürme, kesme ve silme işlemlerini adım adım geri alır veya yeniden uygular.</div>
       <div class="help-item"><strong>📍 GPS</strong>Telefonun/cihazın konumunu haritada işaretler ve canlı takip eder.</div>
       <div class="help-item"><strong>🧭 Altlık Kaydır</strong>Kayık gelen uydu/altlık haritayı 4 yön okları ve −/+ hassasiyet adımlarıyla çiziminize oturtur.</div>
       <div class="help-item"><strong>🗂️ Katmanlar</strong>Genel görünüm ayarlarını ve katmanların görünürlük, kilit, renk, kalınlık ve etiket ayarlarını açar/kapatır.</div>
+      <div class="help-item"><strong>🔄 Güncelle</strong>Sunucuda yeni <code>index.html</code> sürümü olup olmadığını kontrol eder; varsa önbelleği yenileyerek güncel sürüme geçer.</div>
     </div>
     <div class="help-sec">
       <h5>Ölçü ve Saha Kullanımı</h5>
@@ -238,6 +248,79 @@ body{display:flex;flex-direction:column}
 })();
 const $=s=>document.querySelector(s),st=t=>$('#st').textContent=t;
 const MAX_ZOOM=24;
+
+(function(){
+  const btn=()=>document.getElementById('bUpdate');
+  const setBtn=(text,isNew)=>{
+    const b=btn();
+    if(!b)return;
+    b.textContent=text;
+    b.classList.toggle('has-new',!!isNew);
+  };
+
+  async function checkForUpdates(manual=false){
+    const b=btn();
+    if(!navigator.onLine){
+      if(manual)st('Çevrimdışı moddasınız: güncelleme kontrolü için internet gerekir');
+      return;
+    }
+    if(manual)setBtn('⏳ Kontrol ediliyor…',false);
+    try{
+      const url=new URL('index.html',location.href);
+      url.searchParams.set('_v',Date.now());
+      const netRes=await fetch(url.toString(),{cache:'no-store'});
+      if(!netRes.ok)throw new Error('HTTP '+netRes.status);
+      const netText=await netRes.text();
+
+      let cachedText=null;
+      if('caches' in window){
+        const cRes=await caches.match('index.html')||await caches.match('./')||await caches.match(location.pathname);
+        if(cRes)cachedText=await cRes.text();
+      }
+
+      const isDifferent=cachedText!==null&&cachedText.trim()!==netText.trim();
+      if(isDifferent){
+        setBtn('🔄 Yeni Sürüm Var!',true);
+        st('Yeni sürüm bulundu! Yüklemek için "Yeni Sürüm Var!" butonuna basın');
+        if(manual)await applyUpdate();
+      }else{
+        setBtn('🔄 Güncel',false);
+        if(manual)st('Uygulama zaten en güncel sürümde');
+      }
+    }catch(err){
+      setBtn('🔄 Güncelle',false);
+      if(manual)st('Güncelleme kontrol edilemedi: '+err.message);
+    }
+  }
+
+  async function applyUpdate(){
+    setBtn('⏳ Güncelleniyor…',true);
+    st('Eski önbellek temizleniyor, yeni sürüm yükleniyor…');
+    try{
+      if('caches' in window){
+        const keys=await caches.keys();
+        await Promise.all(keys.map(k=>caches.delete(k)));
+      }
+      if('serviceWorker' in navigator){
+        const regs=await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r=>r.update().catch(()=>{})));
+      }
+    }catch(_){}
+    const nextUrl=new URL(location.href);
+    nextUrl.searchParams.set('_upd',Date.now());
+    location.replace(nextUrl.toString());
+  }
+
+  window.addEventListener('DOMContentLoaded',()=>{
+    const b=btn();
+    if(!b)return;
+    b.onclick=async()=>{
+      if(b.classList.contains('has-new'))await applyUpdate();
+      else await checkForUpdates(true);
+    };
+    setTimeout(()=>checkForUpdates(false),2500);
+  });
+})();
 
 function openDlg(title,html){
   $('#helpBox').classList.remove('open');
@@ -335,7 +418,7 @@ $('#spReset').onclick=()=>{
 };
 map.on('zoomend moveend',applyBaseOffset);
 
-let snapOn=true,queryOn=false,areaAskOn=false;
+let snapOn=true,queryOn=false,areaAskOn=false,distAskOn=false;
 map.pm.setLang('tr');
 map.pm.addControls({position:'topleft',drawCircle:false,drawCircleMarker:false,drawText:false,rotateMode:true,cutPolygon:true});
 map.pm.setGlobalOptions({
@@ -346,29 +429,128 @@ map.pm.setPathOptions({color:'#c2185b'});
 const draw=L.featureGroup().addTo(map);
 const highlightLayer=L.layerGroup().addTo(map);
 const areaAskLayer=L.layerGroup().addTo(map);
+const distAskLayer=L.layerGroup().addTo(map);
+
+const histStack=[];
+let histIdx=-1;
+let isRestoringHist=false;
+
+function syncHistButtons(){
+  $('#bUndo').disabled=histIdx<=0;
+  $('#bRedo').disabled=histIdx>=histStack.length-1;
+}
+
+function serializeDraw(){
+  const items=[];
+  draw.eachLayer(l=>{
+    if(l&&l.toGeoJSON){
+      const gj=l.toGeoJSON();
+      if(gj&&gj.geometry)items.push(gj);
+    }
+  });
+  return JSON.stringify(items);
+}
+
+function restoreDrawSnapshot(rawJson){
+  isRestoringHist=true;
+  if(map.pm)map.pm.disable();
+  draw.clearLayers();
+  let items=[];
+  try{items=JSON.parse(rawJson)||[];}catch(_){}
+  items.forEach(gj=>{
+    L.geoJSON(gj,{
+      pmIgnore:false,
+      style:{color:'#c2185b'},
+      onEachFeature:(f,l)=>{
+        draw.addLayer(l);
+        meas(l);
+      }
+    });
+  });
+  dirty=true;
+  isRestoringHist=false;
+  syncHistButtons();
+}
+
+function pushHistory(){
+  if(isRestoringHist)return;
+  const snap=serializeDraw();
+  if(histIdx>=0&&histStack[histIdx]===snap){
+    syncHistButtons();
+    return;
+  }
+  histStack.splice(histIdx+1);
+  histStack.push(snap);
+  if(histStack.length>40){
+    histStack.shift();
+  }
+  histIdx=histStack.length-1;
+  syncHistButtons();
+}
+
+function resetHistory(initialJson=null){
+  histStack.length=0;
+  histIdx=-1;
+  if(initialJson!==null){
+    histStack.push(initialJson);
+    histIdx=0;
+    syncHistButtons();
+  }else{
+    pushHistory();
+  }
+}
+
+pushHistory();
+
+$('#bUndo').onclick=()=>{
+  if(histIdx<=0)return;
+  histIdx--;
+  restoreDrawSnapshot(histStack[histIdx]);
+  st('Son işlem geri alındı');
+};
+
+$('#bRedo').onclick=()=>{
+  if(histIdx>=histStack.length-1)return;
+  histIdx++;
+  restoreDrawSnapshot(histStack[histIdx]);
+  st('İşlem yeniden yapıldı');
+};
 
 function clearHighlight(){highlightLayer.clearLayers();}
 
 function setMode(mode){
   queryOn=(mode==='query');
   areaAskOn=(mode==='area');
+  distAskOn=(mode==='dist');
   $('#bQuery').classList.toggle('on',queryOn);
   $('#bAreaAsk').classList.toggle('on',areaAskOn);
+  $('#bDistAsk').classList.toggle('on',distAskOn);
   if(queryOn){
     map.pm.disable();
+    resetAreaPoints(false);
+    resetDistPoints(false);
     st('Sorgulama modu aktif: Obje üzerine tıklayın');
   }else if(areaAskOn){
     map.pm.disable();
     resetAreaPoints(false);
+    resetDistPoints(false);
     st('Alan sor modu aktif: Köşeleri seçin veya kapalı bölge içine tıklayın');
+  }else if(distAskOn){
+    map.pm.disable();
+    resetAreaPoints(false);
+    resetDistPoints(false);
+    st('Mesafe sor modu aktif: Noktalara tıklayarak mesafe ölçün');
   }else{
     clearHighlight();
+    resetAreaPoints(false);
+    resetDistPoints(false);
     st('Hazır');
   }
 }
 
 $('#bQuery').onclick=()=>setMode(queryOn?null:'query');
 $('#bAreaAsk').onclick=()=>setMode(areaAskOn?null:'area');
+$('#bDistAsk').onclick=()=>setMode(distAskOn?null:'dist');
 
 $('#bSnap').onclick=()=>{
   snapOn=!snapOn;
@@ -591,10 +773,10 @@ function meas(l){
   else if(g.type==='Polygon'){const m=polyMetricsTM(g.coordinates[0].map(toTM));t=`${m.area.toFixed(2)} m² · çevre ${m.perim.toFixed(2)} m`}
   l.unbindTooltip();if(t)l.bindTooltip(t,{sticky:true});
 }
-map.on('pm:create',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true});
-map.on('pm:remove',()=>dirty=true);
-map.on('pm:cut',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true});
-draw.on('pm:edit pm:dragend pm:rotateend',e=>{meas(e.layer||e.target);dirty=true});
+map.on('pm:create',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true;pushHistory();});
+map.on('pm:remove',()=>{dirty=true;pushHistory();});
+map.on('pm:cut',e=>{draw.addLayer(e.layer);meas(e.layer);dirty=true;pushHistory();});
+draw.on('pm:edit pm:dragend pm:rotateend',e=>{meas(e.layer||e.target);dirty=true;pushHistory();});
 onbeforeunload=e=>{if(dirty){e.preventDefault();return''}};
 
 const defCol=k=>{let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))%360;return`hsl(${h},75%,38%)`};
@@ -856,6 +1038,67 @@ function distToSegmentPx(p,a,b){
   return Math.hypot(p.x-(a.x+t*vx),p.y-(a.y+t*vy));
 }
 
+function snapLatLngToFeatures(latlng,tolPx=16){
+  if(!snapOn)return latlng;
+  const clickPt=map.latLngToLayerPoint(latlng);
+  let bestPt=null,bestDist=tolPx;
+
+  const considerLatLng=ll=>{
+    if(!ll||!isValidLatLng(ll.lat,ll.lng))return;
+    const p=map.latLngToLayerPoint(ll);
+    const d=Math.hypot(p.x-clickPt.x,p.y-clickPt.y);
+    if(d<=bestDist){bestDist=d;bestPt=p;}
+  };
+
+  const considerSegment=(llA,llB)=>{
+    if(!llA||!llB||!isValidLatLng(llA.lat,llA.lng)||!isValidLatLng(llB.lat,llB.lng))return;
+    const a=map.latLngToLayerPoint(llA),b=map.latLngToLayerPoint(llB);
+    const vx=b.x-a.x,vy=b.y-a.y,wx=clickPt.x-a.x,wy=clickPt.y-a.y;
+    const lenSq=vx*vx+vy*vy;
+    if(lenSq<=0){considerLatLng(llA);return;}
+    const t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/lenSq));
+    const proj=L.point(a.x+t*vx,a.y+t*vy);
+    const d=Math.hypot(clickPt.x-proj.x,clickPt.y-proj.y);
+    if(d<=bestDist){bestDist=d;bestPt=proj;}
+  };
+
+  const walkGeom=g=>{
+    if(!g||!g.type||!g.coordinates)return;
+    const toPt=c=>L.latLng(c[1],c[0]);
+    if(g.type==='Point')considerLatLng(toPt(g.coordinates));
+    else if(g.type==='MultiPoint')g.coordinates.forEach(c=>considerLatLng(toPt(c)));
+    else if(g.type==='LineString'){
+      for(let i=0;i<g.coordinates.length;i++){
+        considerLatLng(toPt(g.coordinates[i]));
+        if(i>0)considerSegment(toPt(g.coordinates[i-1]),toPt(g.coordinates[i]));
+      }
+    }else if(g.type==='MultiLineString'){
+      g.coordinates.forEach(line=>walkGeom({type:'LineString',coordinates:line}));
+    }else if(g.type==='Polygon'){
+      g.coordinates.forEach(ring=>walkGeom({type:'LineString',coordinates:ring}));
+    }else if(g.type==='MultiPolygon'){
+      g.coordinates.forEach(poly=>walkGeom({type:'Polygon',coordinates:poly}));
+    }
+  };
+
+  for(const k in grp){
+    const cfg=ensureCfg(k);
+    if(!cfg.visible||cfg.locked)continue;
+    const entry=grp[k];
+    if(!map.hasLayer(entry.main))continue;
+    entry.items.forEach(({f})=>walkGeom(f.geometry));
+  }
+
+  draw.eachLayer(l=>{
+    if(map.hasLayer(l)&&l.toGeoJSON){
+      const gj=l.toGeoJSON();
+      if(gj&&gj.geometry)walkGeom(gj.geometry);
+    }
+  });
+
+  return bestPt?map.layerPointToLatLng(bestPt):latlng;
+}
+
 function findHitsAtLatLng(latlng){
   const clickPt=map.latLngToLayerPoint(latlng),tolPx=12,hits=[],gen=getGen();
   for(const k in grp){
@@ -1023,9 +1266,65 @@ function handleAreaAskClick(latlng){
   renderAreaPreview();
 }
 
+let distPts=[];
+function resetDistPoints(clearBox=true){
+  distPts=[];
+  distAskLayer.clearLayers();
+  if(clearBox)closeDlg();
+}
+
+function renderDistPreview(){
+  distAskLayer.clearLayers();
+  if(!distPts.length)return;
+
+  const tmPts=distPts.map(ll=>toTM([ll.lng,ll.lat]));
+  const totalLen=lineLengthTM(tmPts);
+  let lastSeg=0;
+  if(tmPts.length>=2){
+    const a=tmPts[tmPts.length-2],b=tmPts[tmPts.length-1];
+    lastSeg=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  }
+
+  distPts.forEach((ll,i)=>{
+    L.circleMarker(ll,{
+      radius:5,color:'#0e3b38',weight:2,fillColor:'#80cbc4',fillOpacity:1,
+      pmIgnore:true,snapIgnore:true
+    }).bindTooltip(`N${i+1}`).addTo(distAskLayer);
+  });
+
+  if(distPts.length>=2){
+    L.polyline(distPts,{
+      color:'#0e6b66',weight:2.5,dashArray:'5,4',pmIgnore:true,snapIgnore:true
+    }).addTo(distAskLayer);
+  }
+
+  openDlg('Mesafe Sorgulama',`
+    <div class="kv">
+      <div class="k">Nokta sayısı:</div><div class="v">${distPts.length}</div>
+      <div class="k">Son aralık:</div><div class="v">${distPts.length>=2?lastSeg.toFixed(2)+' m':'—'}</div>
+      <div class="k">Toplam mesafe:</div><div class="v"><strong>${totalLen.toFixed(2)} m</strong></div>
+    </div>
+    <div class="area-actions">
+      <button type="button" id="btnDistUndo" ${distPts.length?'':'disabled'}>Son Noktayı Al</button>
+      <button type="button" id="btnDistClr">Temizle</button>
+    </div>`);
+
+  const uBtn=$('#btnDistUndo');
+  if(uBtn)uBtn.onclick=()=>{distPts.pop();renderDistPreview();};
+  const cBtn=$('#btnDistClr');
+  if(cBtn)cBtn.onclick=()=>resetDistPoints(false);
+}
+
+function handleDistAskClick(latlng){
+  const snapped=snapLatLngToFeatures(latlng);
+  distPts.push(snapped);
+  renderDistPreview();
+}
+
 map.on('click',e=>{
   if(queryOn)handleQueryClick(e.latlng);
   else if(areaAskOn)handleAreaAskClick(e.latlng);
+  else if(distAskOn)handleDistAskClick(e.latlng);
 });
 
 let py;const loadJs=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
@@ -1038,7 +1337,8 @@ async function getPy(){
   const man=await(await fetch('lib/wheels.json')).json();
   if(man.pyodide&&man.pyodide.length)await py.loadPackage(man.pyodide);
   const urls=man.wheels.map(w=>new URL('lib/wheels/'+w,location.href).href);
-  await py.runPythonAsync('import micropip\nawait micropip.install('+JSON.stringify(urls)+', deps=False)');
+  await py.runPythonAsync('import micropip
+await micropip.install('+JSON.stringify(urls)+', deps=False)');
   return py;
 }
 
@@ -1152,7 +1452,7 @@ INSERT INTO gpkg_spatial_ref_sys VALUES('Undefined cartesian SRS',-1,'NONE',-1,'
   setTimeout(()=>URL.revokeObjectURL(url),1500);
   dirty=false;st(`Kaydedildi: ${nczF.length} NCZ nesnesi, ${dr.length} çizim`);
 }
-  async function openGpkg(file){
+async function openGpkg(file){
   const SQL=await sqlP,db=new SQL.Database(new Uint8Array(await file.arrayBuffer()));
   const gc=db.exec('SELECT table_name,column_name,srs_id FROM gpkg_geometry_columns')[0];
   if(!gc)return st('Geçerli GeoPackage değil');
@@ -1166,6 +1466,7 @@ INSERT INTO gpkg_spatial_ref_sys VALUES('Undefined cartesian SRS',-1,'NONE',-1,'
       else nczF.push({g,k:String(r.katman||t),a:String(r.ad||''),v:extractVisibleFromProps(r),p:JSON.stringify(r)});n++}
     s.free();
   }
+  resetHistory();
   await showNcz(true);if(!nczF.length)zoomToProject();dirty=false;st(`${n} nesne açıldı`);
 }
 
