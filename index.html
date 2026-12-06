@@ -1116,10 +1116,18 @@ INSERT INTO gpkg_spatial_ref_sys VALUES('Undefined cartesian SRS',-1,'NONE',-1,'
     db.run('INSERT INTO gpkg_contents(table_name,data_type,identifier,srs_id) VALUES(?,?,?,?)',[t,'features',t,e]);
     db.run('INSERT INTO gpkg_geometry_columns VALUES(?,?,?,?,0,0)',[t,'geom','GEOMETRY',e]);
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([db.export()]));a.download='proje.gpkg';a.click();
+  const blob=new Blob([db.export()],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='proje.gpkg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
   dirty=false;st(`Kaydedildi: ${nczF.length} NCZ nesnesi, ${dr.length} çizim`);
 }
-async function openGpkg(file){
+  async function openGpkg(file){
   const SQL=await sqlP,db=new SQL.Database(new Uint8Array(await file.arrayBuffer()));
   const gc=db.exec('SELECT table_name,column_name,srs_id FROM gpkg_geometry_columns')[0];
   if(!gc)return st('Geçerli GeoPackage değil');
