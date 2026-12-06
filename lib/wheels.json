@@ -1,0 +1,8 @@
+{
+ "pyodide": [
+  "packaging"
+ ],
+ "wheels": [
+  "netcad_ncz-1.0.0-py3-none-any.whl"
+ ]
+}
