@@ -1337,8 +1337,7 @@ async function getPy(){
   const man=await(await fetch('lib/wheels.json')).json();
   if(man.pyodide&&man.pyodide.length)await py.loadPackage(man.pyodide);
   const urls=man.wheels.map(w=>new URL('lib/wheels/'+w,location.href).href);
-  await py.runPythonAsync('import micropip
-await micropip.install('+JSON.stringify(urls)+', deps=False)');
+  await py.runPythonAsync('import micropip\nawait micropip.install('+JSON.stringify(urls)+', deps=False)');
   return py;
 }
 
