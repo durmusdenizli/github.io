@@ -82,6 +82,9 @@ body{display:flex;flex-direction:column}
 .sp-foot{display:flex;justify-content:space-between;gap:6px;margin-top:7px}
 .sp-foot button{flex:1;padding:5px;font-size:11.5px;background:#5b6b6d}
 #offl{margin-left:auto;padding:5px 8px;border-radius:4px;font-size:12px;background:#2d4f52;color:#fff;white-space:nowrap}#offl.ok{background:#1b8a5a}#offl.bad{background:#b45309}
+#footNote{flex:0 0 auto;background:#eceee7;border-top:1px solid var(--line);padding:4px 10px;font-size:11.5px;color:#364648;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:1100}
+#footNote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#footNote button{background:none;color:var(--acc);border:0;padding:0 4px;font:inherit;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer;white-space:nowrap}
 </style></head><body>
 <div id="bar">
   <button id="bNcz" title="Netcad NCZ dosyası aç">📄 NCZ</button>
@@ -172,6 +175,18 @@ body{display:flex;flex-direction:column}
       <div class="help-item"><strong>🧭 Altlık Kaydır</strong>Kayık gelen uydu/altlık haritayı 4 yön okları ve −/+ hassasiyet adımlarıyla çiziminize oturtur.</div>
       <div class="help-item"><strong>🗂️ Katmanlar</strong>Genel görünüm ayarlarını ve katmanların görünürlük, kilit, renk, kalınlık ve etiket ayarlarını açar/kapatır.</div>
     </div>
+    <div class="help-sec">
+      <h5>Ölçü ve Saha Kullanımı</h5>
+      <div class="help-item"><strong>Koordinat ve Dilim Uyumu</strong>Alan (m²), çevre (m) ve çizgi uzunlukları seçili TM dilimine (EPSG:5253–5259) göre hesaplanır. Dosya açarken veya kaydetmeden önce doğru TM diliminin seçili olduğundan emin olun.</div>
+      <div class="help-item"><strong>Uydu / Altlık Kayıklığı ve GPS</strong>Çevrimiçi uydu/altlık haritalarda veya GPS konumunda sapma/kayıklık olabilir. <em>Altlık Kaydır</em> aracı yalnızca görsel hizalama içindir; resmi sınır, parsel köşesi ve kesin ölçümlerde saha ve resmi kayıt esas alınmalıdır.</div>
+      <div class="help-item"><strong>Nokta ve Etiket Görünürlüğü</strong>Metin/etiket nesneleri nokta geometrisi içeriyorsa <em>Noktaları gizle</em> seçeneği açıkken etiketler gizlenebilir; yazıları görmek için ilgili kutuları kontrol edin.</div>
+    </div>
+    <div class="help-sec">
+      <h5>Veri İşleme ve Gizlilik</h5>
+      <div class="help-item"><strong>Tamamen Yerel Çalışma</strong>Yüklediğiniz <code>.ncz</code>, <code>.gpkg</code> ve <code>.mbtiles</code> dosyaları ile yaptığınız çizimler ve GPS konumları sunucuya gönderilmez; doğrudan kendi cihazınızda/tarayıcınızda işlenir.</div>
+      <div class="help-item"><strong>Çevrimdışı Önbellek ve Kayıt</strong>Uygulama dosyaları çevrimdışı kullanım için tarayıcı önbelleğinde (Cache Storage) saklanır. Çıktı <code>.gpkg</code> dosyaları yerel olarak üretilip cihazınıza indirilir.</div>
+      <div class="help-item"><strong>Çevrimiçi Altlık ve Arama</strong>Uydu/sokak altlıkları veya adres araması kullanıldığında ilgili harita/arama sunucusuna standart ağ isteği gider; çevrimdışı modda yerel verileriniz ve önbellekteki uygulama çalışmaya devam eder.</div>
+    </div>
   </div>
   <div id="dlg">
     <div class="dlg-hd">
@@ -193,6 +208,12 @@ body{display:flex;flex-direction:column}
     <div id="lyr">Henüz katman açılmadı</div>
   </div>
   <div id="st">Hazır</div>
+</div>
+<div id="footNote">
+  <span title="Harita, uydu ve GPS ölçümleri saha yardımı amaçlıdır; resmi kadastro yerine geçmez. Dosyalar cihazınızda yerel işlenir.">
+    Uyarı: Harita, altlık ve GPS ölçümleri saha yardımı amaçlıdır; resmi kadastro yerine geçmez. Dosyalar cihazınızda yerel işlenir.
+  </span>
+  <button id="btnFootHelp" type="button">Detay</button>
 </div>
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="lib/geoman/leaflet-geoman.min.js"></script>
@@ -230,6 +251,10 @@ $('#dlgClose').onclick=closeDlg;
 $('#bHelp').onclick=()=>{
   closeDlg();
   $('#helpBox').classList.toggle('open');
+};
+$('#btnFootHelp').onclick=()=>{
+  closeDlg();
+  $('#helpBox').classList.add('open');
 };
 $('#helpClose').onclick=()=>$('#helpBox').classList.remove('open');
 
