@@ -207,7 +207,7 @@ body{display:flex;flex-direction:column}
   navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
     if(d.t==='prog')set(`⬇ İndiriliyor ${d.n}/${d.total}`);
     else if(d.t==='ready')set('✓ Çevrimdışı hazır','ok');
-    else if(d.t==='fail')set('\⚠ Yarım (${d.f||''}): tekrar açın`,'bad')});
+    else if(d.t==='fail')set(`⚠ Yarım (${d.f||''}): tekrar açın`,'bad')});
   window.addEventListener('DOMContentLoaded',async()=>{
     set('⏳ Hazırlanıyor…');
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
