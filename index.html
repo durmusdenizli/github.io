@@ -472,6 +472,12 @@ function restoreDrawSnapshot(rawJson){
   syncHistButtons();
 }
 
+map.on('pm:remove',e=>{
+  if(e.layer&&draw.hasLayer(e.layer))draw.removeLayer(e.layer);
+  dirty=true;
+  pushHistory();
+});
+
 function pushHistory(){
   if(isRestoringHist)return;
   const snap=serializeDraw();
